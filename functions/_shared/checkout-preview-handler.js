@@ -1,6 +1,6 @@
 import {apiReply} from './security.js';
 import {previewConfig,authenticatePreview} from './billing-preview.js';
-import {createAllocatedCheckout} from './allocated-checkout.js';
+import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-checkout.js';
 import {BILLING_PRICES} from './billing-prices.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 async function rpc(config,name,args,fetcher) {
@@ -24,8 +24,15 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const a=await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
  if(a?.plan==='waitlist') return apiReply({error:'Founding offers temporarily reserved'},409);
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
- if(a.state!=='reserved'||a.stripe_session_id||Date.now()-Date.parse(a.created_at)>=20*3600000) return apiReply({error:'Existing checkout requires reconciliation'},409);
+ if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
  if(await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
+ if(a.stripe_session_id){
+ if(a.checkout_origin!==env.BILLING_PREVIEW_ORIGIN) throw Error('Recovery origin mismatch');
+ const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher);
+ if(!resumed) return apiReply({error:'Existing checkout requires reconciliation'},409);
+ return apiReply({url:resumed.url});
+ }
+ if(!Number.isFinite(Date.parse(a.created_at))||Date.now()-Date.parse(a.created_at)>=20*3600000) return apiReply({error:'Existing checkout requires reconciliation'},409);
  let customer=a.bound_customer_id;
  if(!customer){
  const form=new URLSearchParams({'metadata[orbital_user_id]':user});
