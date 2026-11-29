@@ -3,7 +3,7 @@ const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 // Internal maintenance runner. No public route; invoke only from a trusted scheduler.
 export async function runBillingMaintenance(env,fetcher=fetch,now=Date.now()){
  if(env.BILLING_MAINTENANCE_TEST_ENABLED!=='true'||env.BILLING_STAGING_SUPABASE_URL!==STAGING||!/^sk_test_/.test(env.STRIPE_SECRET_KEY||'')||!env.BILLING_STAGING_SERVICE_ROLE_KEY||!Number.isFinite(now))throw Error('Maintenance unavailable');
- const headers={apikey:env.BILLING_STAGING_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.BILLING_STAGING_SERVICE_ROLE_KEY,'Content-Type':'application/json'};
+ const headers={apikey:env.BILLING_STAGING_SERVICE_ROLE_KEY,'Content-Type':'application/json'};
  async function json(url,options){const r=await fetcher(url,{...options,signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Upstream unavailable');return r.json();}
  const db=(path,options={})=>json(STAGING+'/rest/v1/'+path,{...options,headers:{...headers,...options.headers}});
  const stripe=path=>json('https://api.stripe.com/v1/'+path,{headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY,'Stripe-Version':'2024-10-28.acacia'}});
@@ -23,7 +23,8 @@ export async function runBillingMaintenance(env,fetcher=fetch,now=Date.now()){
  if(s.cancel_at_period_end||s.cancel_at||s.status!=='active'){report.needsReview++;continue;}
  // Do not initiate a price change until a verified notice is recorded.
  if(!t.notice_sent_at){report.needsNotice++;continue;}
- if(Date.parse(t.notice_sent_at)>now||Date.parse(t.due_at)-now<86400000){report.needsReview++;continue;}
+ const noticeTime=Date.parse(t.notice_sent_at);
+ if(!Number.isFinite(noticeTime)||noticeTime>now||Date.parse(t.due_at)-noticeTime<86400000||Date.parse(t.due_at)-now<86400000){report.needsReview++;continue;}
  const invoices=await db('billing_paid_invoices?'+filter+'&price_plan=eq.founding&select=invoice_id,user_id,price_plan&limit=13');
  const result=await transitionFoundingPrice({account:a,paidInvoices:invoices,subscription:s},env.STRIPE_SECRET_KEY,fetcher,now);
  if(!['transitioned','already_transitioned'].includes(result))throw Error('Unexpected transition');
