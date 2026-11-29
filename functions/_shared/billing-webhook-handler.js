@@ -16,7 +16,7 @@ export async function handleBillingWebhook(request,env) {
  if(env.BILLING_LIFECYCLE_TEST_ENABLED!=='true')return apiReply({error:'Lifecycle disabled'},503);
  try{return apiReply({result:await reconcileLifecycle(event,env)});}catch{return apiReply({error:'Lifecycle requires retry'},503);}
  }
- if(event.type!=='invoice.paid') return apiReply({error:'Event type not supported'},503);
+ if(event.type!=='invoice.paid') return apiReply({result:'ignored'});
  if(env.BILLING_RECONCILIATION_TEST_ENABLED!=='true') return apiReply({error:'Reconciliation not enabled'},503);
  try {return apiReply({result:await reconcileStripeInvoice(event,env)});} catch {return apiReply({error:'Reconciliation requires retry'},503);}
  }catch{return apiReply({error:'Invalid webhook'},400);}
