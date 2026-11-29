@@ -366,6 +366,12 @@ function CopilotPanel({ session, onSignIn }) {
 export default function App() {
   const [session, setSession] = useState(null);
   const [authEmail, setAuthEmail] = useState('');
+  const passwordPreview = import.meta.env.VITE_BILLING_PREVIEW_ENABLED === 'true' && import.meta.env.VITE_SUPABASE_URL === 'https://clijflnmtyqjexocbjqq.supabase.co';
+  const [authPassword,setAuthPassword]=useState('');
+  const [passwordStatus,setPasswordStatus]=useState('');
+  const [passwordBusy,setPasswordBusy]=useState(false);
+  const [showPasswordSetup,setShowPasswordSetup]=useState(false);
+  const passwordLock=useRef(false);
   const [authStatus, setAuthStatus] = useState('');
   const [showAuthModal, setShowAuthModal] = useState(false);
 
@@ -421,6 +427,9 @@ export default function App() {
         setRosterLoadError('');
       }
       setSession(nextSession);
+      if(nextUser){setShowAuthModal(false);setAuthPassword('');}
+      if(_event==='PASSWORD_RECOVERY' && passwordPreview){setShowPasswordSetup(true);setPasswordStatus('Choose a new password.');}
+      if(!nextUser){setShowPasswordSetup(false);setAuthPassword('');setPasswordStatus('');}
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -484,6 +493,28 @@ export default function App() {
     () => evaluated.find((e) => e.id === selectedId) || evaluated[0],
     [evaluated, selectedId]
   );
+
+  async function handlePasswordAction(action) {
+    if(!passwordPreview||!supabase||passwordLock.current)return;
+    passwordLock.current=true;setPasswordBusy(true);setPasswordStatus('');
+    try {
+      if(action==='login'){
+        const {error}=await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+        if(error)throw Error('Sign-in failed. Check your credentials or use a magic link.');
+        setShowAuthModal(false);
+      }else if(action==='reset'){
+        const {error}=await supabase.auth.resetPasswordForEmail(authEmail.trim(),{redirectTo:window.location.origin});
+        if(error)throw Error('Recovery email unavailable. Try again later.');
+        setPasswordStatus('If eligible, your account will receive a recovery email.');
+      }else if(action==='save'){
+        if(!session?.user?.email_confirmed_at||authPassword.length<12||authPassword.length>72)throw Error('Use a verified account and a password of 12–72 characters.');
+        const {error}=await supabase.auth.updateUser({password:authPassword});
+        if(error)throw Error('Password update failed. Sign in again with a fresh magic link and retry.');
+        setPasswordStatus('Password saved. You can now sign in with your email and password.');
+      }
+    }catch(e){setPasswordStatus(e.message||'Authentication unavailable.');}
+    finally{setAuthPassword('');setPasswordBusy(false);passwordLock.current=false;}
+  }
 
   async function handleMagicLinkLogin(e) {
     e.preventDefault();
@@ -818,6 +849,14 @@ const generateAiBrief = async (employee) => {
       {/* Main Workspace */}
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
         <BillingPanel session={session} />
+        {passwordPreview && session?.user?.email_confirmed_at && <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+          <button type="button" className="text-sm font-semibold text-indigo-700" onClick={()=>{setShowPasswordSetup(v=>!v);setAuthPassword('');setPasswordStatus('');}}>Set or change sign-in password</button>
+          {showPasswordSetup && <form className="space-y-2" onSubmit={e=>{e.preventDefault();handlePasswordAction('save');}}>
+            <label className="block text-sm">New password (12–72 characters)<input type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} className="block w-full rounded border p-2"/></label>
+            <button disabled={passwordBusy} className="rounded bg-indigo-600 px-3 py-2 text-white text-sm">Save password</button>
+            {passwordStatus && <p role="status" className="text-sm">{passwordStatus}</p>}
+          </form>}
+        </div>}
         {rosterLoadError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{rosterLoadError}</div>}
         {/* Dynamic ROI Marketing Callout */}
         <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 p-6 text-white shadow-xl">
@@ -1312,6 +1351,12 @@ const generateAiBrief = async (employee) => {
                 <CheckCircle2 className="h-4 w-4" /> Send Magic Link
               </button>
             </form>
+            {passwordPreview && <form className="space-y-2 border-t pt-3" onSubmit={e=>{e.preventDefault();handlePasswordAction('login');}}>
+              <label className="block text-sm">Password<input type="password" autoComplete="current-password" required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} className="block w-full rounded border p-2"/></label>
+              <button disabled={passwordBusy||!authEmail} className="w-full rounded bg-slate-900 p-2 text-white text-sm">Sign in with password</button>
+              <button type="button" disabled={passwordBusy||!authEmail} onClick={()=>handlePasswordAction('reset')} className="text-sm text-indigo-700">Forgot password?</button>
+              {passwordStatus && <p role="status" className="text-sm">{passwordStatus}</p>}
+            </form>}
             {authStatus && <p className="text-xs font-medium text-indigo-700">{authStatus}</p>}
           </div>
         </div>
