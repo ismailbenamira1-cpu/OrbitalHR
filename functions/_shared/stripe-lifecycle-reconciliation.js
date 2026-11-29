@@ -36,6 +36,12 @@ export async function reconcileLifecycle(event,env,fetcher=fetch){
  if(result!=='suspended')throw Error('Hold failed');return result;
  }
  }
+ if(status==='active'){
+ if(typeof current.cancel_at_period_end!=='boolean')throw Error('Invalid cancellation state');
+ const result=await get(STAGING+'/rest/v1/rpc/sync_billing_cancellation',{method:'POST',headers,body:JSON.stringify({p_user:a.user_id,p_subscription:sub,p_version:a.reconciliation_version,p_cancel:current.cancel_at_period_end})});
+ if(!['updated','unchanged'].includes(result))throw Error('Cancellation sync failed');
+ return result;
+ }
  if(!['past_due','unpaid','canceled','paused'].includes(status))return 'no_suspension';
  if(a.subscription_status===status&&a.paid_through===null)return 'already_suspended';
  const result=await get(STAGING+'/rest/v1/rpc/suspend_billing_access',{method:'POST',headers,body:JSON.stringify({p_user:a.user_id,p_subscription:sub,p_version:a.reconciliation_version,p_status:status})});
