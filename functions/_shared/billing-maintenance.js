@@ -2,7 +2,11 @@ import {transitionFoundingPrice} from './founding-price-transition.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 // Internal maintenance runner. No public route; invoke only from a trusted scheduler.
 export async function runBillingMaintenance(env,fetcher=fetch,now=Date.now()){
- if(env.BILLING_MAINTENANCE_TEST_ENABLED!=='true'||env.BILLING_STAGING_SUPABASE_URL!==STAGING||!/^sk_test_/.test(env.STRIPE_SECRET_KEY||'')||!env.BILLING_STAGING_SERVICE_ROLE_KEY||!Number.isFinite(now))throw Error('Maintenance unavailable');
+ if(env.BILLING_MAINTENANCE_TEST_ENABLED!=='true')throw Error('Maintenance unavailable: enabled flag');
+ if(env.BILLING_STAGING_SUPABASE_URL!==STAGING)throw Error('Maintenance unavailable: staging URL');
+ if(!/^sk_test_/.test(env.STRIPE_SECRET_KEY||''))throw Error('Maintenance unavailable: Stripe sandbox key format');
+ if(!env.BILLING_STAGING_SERVICE_ROLE_KEY)throw Error('Maintenance unavailable: Supabase secret missing');
+ if(!Number.isFinite(now))throw Error('Maintenance unavailable: invalid clock');
  const headers={apikey:env.BILLING_STAGING_SERVICE_ROLE_KEY,'Content-Type':'application/json'};
  async function json(url,options){const r=await fetcher(url,{...options,signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Upstream unavailable');return r.json();}
  const db=(path,options={})=>json(STAGING+'/rest/v1/'+path,{...options,headers:{...headers,...options.headers}});
