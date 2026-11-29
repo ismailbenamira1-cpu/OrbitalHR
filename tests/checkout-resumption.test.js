@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resumeAllocatedCheckout} from '../functions/_shared/allocated-checkout.js';
+const now=1700000000000;
+const attempt={state:'reserved',plan:'founding',attemptId:'attempt-test',sessionId:'cs_test_abc',customerId:'cus_abc',userId:'user-test'};
+const session={id:attempt.sessionId,livemode:false,customer:attempt.customerId,client_reference_id:attempt.userId,mode:'subscription',metadata:{orbital_attempt_id:attempt.attemptId,orbital_plan:attempt.plan},currency:'cad',amount_total:9900,status:'open',payment_status:'unpaid',subscription:null,expires_at:now/1000+3600,url:'https://checkout.stripe.com/c/pay/test'};
+const run=(patch={},a=attempt)=>resumeAllocatedCheckout(a,'sk_test_mock',async(url,options)=>{assert.equal(url,'https://api.stripe.com/v1/checkout/sessions/'+attempt.sessionId);assert.equal(options.method,undefined);return Response.json({...session,...patch});},now);
+test('resumes existing unpaid session without POST',async()=>assert.deepEqual(await run(),{sessionId:session.id,url:session.url}));
+for(const [name,patch] of Object.entries({paid:{payment_status:'paid'},complete:{status:'complete'},expired:{status:'expired'},elapsed:{expires_at:now/1000},subscription:{subscription:'sub_abc'}})) test('blocks '+name,async()=>assert.equal(await run(patch),null));
+for(const [name,patch] of Object.entries({customer:{customer:'cus_other'},user:{client_reference_id:'other'},plan:{metadata:{orbital_attempt_id:attempt.attemptId,orbital_plan:'standard'}},amount:{amount_total:14900},currency:{currency:'usd'},live:{livemode:true},url:{url:'https://example.com'},attempt:{metadata:{orbital_attempt_id:'other',orbital_plan:'founding'}}})) test('rejects mismatched '+name,async()=>assert.rejects(run(patch)));
