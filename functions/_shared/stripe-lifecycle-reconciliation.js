@@ -9,6 +9,13 @@ export async function reconcileLifecycle(event,env,fetcher=fetch){
  const stripe=path=>get('https://api.stripe.com/v1/'+path,{headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY,'Stripe-Version':'2024-10-28.acacia'}});
  const obj=event.data?.object;
  let customer=obj?.customer,sub=event.type.startsWith('customer.subscription.')?obj?.id:obj?.subscription;
+ // Invoice event schemas vary by Stripe API version. Resolve using the pinned API.
+ if(event.type==='invoice.payment_failed'){
+ if(!valid(obj?.id,'in')||!valid(customer,'cus'))throw Error('Invalid invoice references');
+ const invoice=await stripe('invoices/'+obj.id);
+ if(invoice.id!==obj.id||invoice.livemode!==false||invoice.customer!==customer)throw Error('Invoice mismatch');
+ sub=invoice.subscription;
+ }
  let charge=null;
  if(event.type==='charge.refunded'||event.type==='charge.dispute.created'){
  const id=event.type==='charge.refunded'?obj?.id:obj?.charge;
