@@ -25,6 +25,7 @@ export async function runBillingMaintenance(env,fetcher=fetch,now=Date.now()){
  const s=await stripe('subscriptions/'+t.subscription_id);
  if(s.id!==t.subscription_id||s.customer!==a.stripe_customer_id||s.livemode!==false){report.needsReview++;continue;}
  if(s.cancel_at_period_end||s.cancel_at||s.status!=='active'){report.needsReview++;continue;}
+ if(Date.parse(t.due_at)!==Date.parse(a.paid_through)||Date.parse(t.due_at)!==s.current_period_end*1000){report.needsReview++;continue;}
  // Do not initiate a price change until a verified notice is recorded.
  if(!t.notice_sent_at){report.needsNotice++;continue;}
  const noticeTime=Date.parse(t.notice_sent_at);
