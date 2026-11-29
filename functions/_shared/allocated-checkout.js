@@ -12,10 +12,22 @@ export async function createAllocatedCheckout(attempt,key,fetcher=fetch,now=Date
   form.set(prefix+'[orbital_attempt_id]',attempt.attemptId);
   form.set(prefix+'[orbital_plan]',attempt.plan);
  }
- const response=await fetcher('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+key,'Stripe-Version':'2024-10-28.acacia','Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'orbital-allocated-'+attempt.attemptId+(attempt.attemptId==='b6b6e584-0e64-41d8-9280-5ed4f9fab44b'&&attempt.customerId==='cus_VdmujvizuKI6KR'?'-recovery-v1':'')},body:form.toString(),signal:AbortSignal.timeout(10000)});
+ const response=await fetcher('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+key,'Stripe-Version':'2024-10-28.acacia','Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'orbital-allocated-'+attempt.attemptId},body:form.toString(),signal:AbortSignal.timeout(10000)});
  if(!response.ok) throw Error('Checkout requires reconciliation');
  const s=await response.json();
  if(s.livemode!==false||!/^cs_test_[A-Za-z0-9]+$/.test(s.id||'')||s.customer!==attempt.customerId||s.client_reference_id!==attempt.userId||s.mode!=='subscription'||s.status!=='open'||s.metadata?.orbital_attempt_id!==attempt.attemptId||s.metadata?.orbital_plan!==attempt.plan) throw Error('Unexpected checkout response');
+ const url=new URL(s.url);
+ if(url.origin!=='https://checkout.stripe.com'||url.username||url.password) throw Error('Unexpected checkout URL');
+ return {sessionId:s.id,url:url.href};
+}
+
+export async function resumeAllocatedCheckout(attempt,key,fetcher=fetch,now=Date.now()) {
+ if(!/^sk_test_/.test(key||'')||attempt.state!=='reserved'||!Object.hasOwn(BILLING_PRICES,attempt.plan)||!/^cs_test_[A-Za-z0-9]+$/.test(attempt.sessionId||'')||!/^cus_[A-Za-z0-9]+$/.test(attempt.customerId||'')) throw Error('Invalid recovery binding');
+ const r=await fetcher('https://api.stripe.com/v1/checkout/sessions/'+attempt.sessionId,{headers:{Authorization:'Bearer '+key,'Stripe-Version':'2024-10-28.acacia'},signal:AbortSignal.timeout(10000)});
+ if(!r.ok) throw Error('Recovery unavailable');
+ const s=await r.json();
+ if(s.id!==attempt.sessionId||s.livemode!==false||s.customer!==attempt.customerId||s.client_reference_id!==attempt.userId||s.mode!=='subscription'||s.metadata?.orbital_attempt_id!==attempt.attemptId||s.metadata?.orbital_plan!==attempt.plan||s.currency!=='cad'||s.amount_total!==BILLING_PRICES[attempt.plan].amount) throw Error('Recovery binding mismatch');
+ if(s.status!=='open'||s.payment_status!=='unpaid'||s.subscription!==null||!Number.isFinite(s.expires_at)||s.expires_at*1000<=now) return null;
  const url=new URL(s.url);
  if(url.origin!=='https://checkout.stripe.com'||url.username||url.password) throw Error('Unexpected checkout URL');
  return {sessionId:s.id,url:url.href};
