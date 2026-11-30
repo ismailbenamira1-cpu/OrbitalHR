@@ -14,7 +14,12 @@ export async function authenticatePreview(request, config, fetcher = fetch) {
   const res = await fetcher(config.url + '/auth/v1/user', { headers: { apikey: config.anon, Authorization: bearer }, signal: AbortSignal.timeout(7500) });
   if (!res.ok) return null;
   const user = await res.json();
-  return user.aud === 'authenticated' && user.email_confirmed_at && /^[0-9a-f-]{36}$/i.test(user.id || '') ? user.id : null;
+  if (!(user.aud === 'authenticated' && user.email_confirmed_at && /^[0-9a-f-]{36}$/i.test(user.id || ''))) return null;
+  const closure = await fetcher(config.url + '/rest/v1/manual_account_closures?select=user_id&user_id=eq.' + encodeURIComponent(user.id), {headers:{apikey:config.anon,Authorization:bearer},signal:AbortSignal.timeout(7500)});
+  if (!closure.ok) throw Error('Closure verification unavailable');
+  const markers = await closure.json();
+  if (!Array.isArray(markers)) throw Error('Invalid closure response');
+  return markers.length === 0 ? user.id : null;
 }
 export async function activateTrial(config, userId, fetcher = fetch) {
   const headers = { apikey: config.service, 'Content-Type': 'application/json' };
