@@ -1,3 +1,7 @@
+# Commercial release alignment — DRAFT, NOT EFFECTIVE
+
+Proposed scope only; not a description of current production. Publication requires verified deployment, vendor diligence and legal approval.
+
 # OrbitalHR Customer Data Processing Agreement — DRAFT / NOT FOR SIGNATURE
 **Draft date:** 15 November 2026. Intended for counsel review and negotiation before first real customer onboarding.
 
@@ -9,14 +13,14 @@ This Data Processing Agreement (“DPA”) is proposed between:
 The parties' final commercial agreement and applicable privacy laws govern where this document is silent. This draft must not be treated as an executed contract.
 
 ## 1. Roles, purpose and instructions
-For customer-provided workforce records, Customer determines lawful purposes and authorizes use and disclosure; Service Provider processes that data to provide authenticated roster management, mobility/compliance screening, customer-requested AI summaries, security, support and customer-controlled deletion, only under documented instructions and applicable law. Party roles can vary by context and jurisdiction and must be confirmed in the final agreement.
+For customer-provided workforce records, Customer determines lawful purposes and authorizes use and disclosure; Service Provider processes that data to provide authenticated roster management, mobility/compliance screening, customer-requested structured screening reports, security, support and customer-controlled deletion, only under documented instructions and applicable law. Party roles can vary by context and jurisdiction and must be confirmed in the final agreement.
 
 Service Provider shall not sell Customer Personal Data, independently market to employees using it, or deliberately use it to train unrelated models. Customer shall ensure lawful authority, notices and any necessary consents for the data submitted.
 
 ## 2. Subject matter, duration and categories (Schedule A)
-**Services:** OrbitalHR employee roster, cross-border screening, and AI-assisted brief generation.  
+**Services:** OrbitalHR employee roster, cross-border screening, and structured screening brief generation.  
 **Individuals:** Customer employees, assigned users and relevant business contacts.  
-**Personal data:** employee names, home/host jurisdiction, role, stay days, payroll arrangement, visa extension and treaty-certificate status, internal screening indicators; account emails and identifiers; customer-submitted questions and authorized AI context.  
+**Personal data:** employee names, home/host jurisdiction, role, stay days, payroll arrangement, visa extension and treaty-certificate status, internal screening indicators; account emails and identifiers; screening report requests.  
 **Special limitations:** no passport scans, financial account numbers, medical histories, government ID numbers or similarly high-risk documents without an expressly reviewed extension and heightened controls.  
 **Duration:** during service term and approved retention/erasure period [TO AGREE].
 
@@ -24,14 +28,14 @@ Service Provider shall not sell Customer Personal Data, independently market to 
 Service Provider shall limit data access to authorized personnel and processors with appropriate confidentiality obligations, apply technical/organizational measures proportional to sensitivity, maintain scoped access and authentication, and regularly review security arrangements. **Specific measures and evidence must be attached as Schedule B before signature**, including encryption arrangements, access review, logging/monitoring, incident handling, backup/restore and deletion.
 
 ## 4. AI and third-party subprocessors
-The service may process reduced employee-screening data through a configured external AI provider. OrbitalHR's code substitutes roster names with aliases and omits database identifiers from structured prompts; this **does not guarantee anonymity**, especially where free-text contains identifiers. Customer must be informed at point of use and be able to understand what is sent.
+The proposed commercial release excludes external generative AI processing of customer data. Any future change requires documented provider diligence, applicable contractual safeguards, customer notice and authorization before activation.
 
 **Initial known supplier categories (subject to vendor review):**
 - Stripe — hosted billing and subscription administration; processing roles and terms to be verified
 - Supabase — authentication/database
 - Cloudflare — hosting/edge verification/security
-- Google Gemini — AI inference, when selected by configuration
-- Anthropic — alternative AI integration only if actually configured
+
+
 
 Before signature, provide a current subprocessor list, functions, locations, transfer safeguards, training/retention conditions and notification process for material additions or changes. Subprocessor contractual obligations must offer comparable protection.
 
@@ -68,7 +72,7 @@ These are drafts, not enforceable attachments until reviewed, completed and sign
 ## Schedule B — required controls and acceptance evidence (incomplete)
 - [x] Owner-scoped Supabase roster RLS and authenticated API access initially tested.
 - [x] Turnstile, server-only lead insertion and application rate limiting tested for early-access path.
-- [x] AI-facing minimization/pseudonyms in source, automated tests and user-confirmed product function.
+- [ ] Verify commercial external-AI disablement in deployed application and review remaining provider paths.
 - [ ] Actual provider DPA/subprocessor terms, model data-use controls and processing regions verified.
 - [ ] Comprehensive organization-wide retention, deletion, backup and restoration procedure tested.
 - [ ] Breach notification procedures, contact escalation and reporting owner established.
