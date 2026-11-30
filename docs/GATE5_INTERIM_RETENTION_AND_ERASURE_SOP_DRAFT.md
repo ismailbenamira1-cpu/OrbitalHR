@@ -34,3 +34,10 @@ Collect only necessary information, keep it no longer than reasonably required f
 
 ## Preconditions to use with real identifiable employee records
 A tested manual procedure for reasonably foreseeable deletion and access requests, provider/security review and legally accurate customer disclosures are needed; **this draft alone is insufficient**. Align the final public privacy notice and DPA with what is actually operational.
+
+## Proposed launch operating checklist — 30 November 2026
+- Founder reviews open requests weekly and acknowledges new requests promptly; target acknowledgement within two business days and completion within 30 calendar days, or sooner where applicable law requires. These are proposed internal targets, not an approved public guarantee.
+- For a verified single-owner closure, identify the exact account and associated organization mapping; inventory roster, authentication, billing, lead and provider records separately. Stop new billing and access through supported controls before deletion. Preserve required financial records and outstanding payment reconciliation; do not cascade-delete billing evidence blindly.
+- Offer secure return of authorized roster data before erasure if requested. Verify identity and scope again before any irreversible action. Record aggregate before/after counts, completion date, exceptions and backup limitations in a private tracker.
+- Weekly review: unresolved requests and overdue actions. Monthly review: resolved leads, obsolete abuse counters and supplier retention evidence. Do not execute cleanup until scope and dependencies have been validated.
+- Rehearsal acceptance: synthetic account only; access/export, correction, individual deletion, account closure scope, cross-account isolation and minimal receipt. No real account deletion in a rehearsal. Full closure remains unverified until a safe test passes.
