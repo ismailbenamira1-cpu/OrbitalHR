@@ -1,6 +1,7 @@
 import {apiReply} from './security.js';
-import {previewConfig,authenticatePreview} from './billing-preview.js';
+import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
 import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-checkout.js';
+import {LIVE_BILLING_PRICES} from './billing-live-prices.js';
 import {BILLING_PRICES} from './billing-prices.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 async function rpc(config,name,args,fetcher) {
@@ -11,24 +12,27 @@ async function rpc(config,name,args,fetcher) {
 }
 export async function handleCheckout(request,env,fetcher=fetch) {
  try {
- const config=previewConfig(env,request);
- const key=env.STRIPE_SECRET_KEY;
- if(!config||config.url!==STAGING||env.BILLING_CHECKOUT_TEST_ENABLED!=='true'||!/^sk_test_/.test(key||'')) return apiReply({error:'Checkout unavailable'},503);
+ const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
+ const config=live?productionBillingConfig(env,request):previewConfig(env,request);
+ const key=live?env.STRIPE_LIVE_SECRET_KEY:env.STRIPE_SECRET_KEY;
+ const origin=live?'https://orbitalhr.pages.dev':env.BILLING_PREVIEW_ORIGIN;
+ const prices=live?LIVE_BILLING_PRICES:BILLING_PRICES;
+ if(!config||(!live&&config.url!==STAGING)||(live?env.BILLING_LIVE_CHECKOUT_ENABLED:env.BILLING_CHECKOUT_TEST_ENABLED)!=='true'||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')) return apiReply({error:'Checkout unavailable'},503);
  const user=await authenticatePreview(request,config,fetcher);
  if(!user) return apiReply({error:'Verified sign-in required'},401);
  // Explicit consent to exact offered plan, including founding transition.
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
- if(!body||body.accepted!==true||!Object.hasOwn(BILLING_PRICES,body.plan)||body.termsVersion!=='founding-12-standard-v1') return apiReply({error:'Offer acceptance required'},400);
+ if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='founding-12-standard-v1') return apiReply({error:'Offer acceptance required'},400);
  const a=await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
  if(a?.plan==='waitlist') return apiReply({error:'Founding offers temporarily reserved'},409);
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
  if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
  if(await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
  if(a.stripe_session_id){
- if(a.checkout_origin!==env.BILLING_PREVIEW_ORIGIN) throw Error('Recovery origin mismatch');
- const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher);
+ if(a.checkout_origin!==origin) throw Error('Recovery origin mismatch');
+ const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher,Date.now(),live);
  if(!resumed) return apiReply({error:'Existing checkout requires reconciliation'},409);
  return apiReply({url:resumed.url});
  }
@@ -39,14 +43,14 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const r=await fetcher('https://api.stripe.com/v1/customers',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'orbital-customer-'+a.attempt_id},body:form.toString(),signal:AbortSignal.timeout(10000)});
  if(!r.ok) throw Error('Customer creation requires reconciliation');
  const c=await r.json();
- if(c.livemode!==false||!/^cus_[A-Za-z0-9]+$/.test(c.id||'')||c.metadata?.orbital_user_id!==user) throw Error('Unexpected customer');
+ if(c.livemode!==live||!/^cus_[A-Za-z0-9]+$/.test(c.id||'')||c.metadata?.orbital_user_id!==user) throw Error('Unexpected customer');
  customer=c.id;
  }
  const name=a.plan==='founding'?'bind_founding_attempt':'bind_standard_attempt';
- const args={p_user:user,p_attempt:a.attempt_id,p_customer:customer,p_origin:env.BILLING_PREVIEW_ORIGIN};
+ const args={p_user:user,p_attempt:a.attempt_id,p_customer:customer,p_origin:origin};
  const bound=await rpc(config,name,args,fetcher);
  if(bound?.bound_customer_id!==customer||bound.checkout_origin!==args.p_origin||bound.stripe_session_id) throw Error('Binding mismatch');
- const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher);
+ const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
  return apiReply({url:session.url});
