@@ -50,3 +50,7 @@ This is the authoritative *operational* list of Gate 5 release blockers. Drafts 
 - CRTC CASL FAQs: https://crtc.gc.ca/eng/com500/faq500.htm
 
 **Sign-off:** legal operator Ismail Benamira (individual founder; correspondence address supplied, not verified) · Counsel/privacy review [PENDING] · Operational approver [PENDING] · Release decision [NO-GO for identifiable roster].
+## Commercial preparation checkpoint — 30 November 2026
+- Production deployment and regression passed at 1c589fa. Read-only production database check: one internal billing account, one current trial, zero allocated offers, zero active subscriptions, zero founding reservations, six existing roster records.
+- Founder confirmed live portal end-of-period cancellation, tax configuration and temporary webhook disablement. Dashboard confirmations are founder-reported; no live payment acceptance performed.
+- Non-charging commercial preparation checkpoint complete. Commercial activation remains pending legal/privacy approval, deferred security remediation, access enforcement and genuine payment acceptance. No live checkout authorized.
