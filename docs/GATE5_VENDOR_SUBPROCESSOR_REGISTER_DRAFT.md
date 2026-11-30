@@ -7,6 +7,7 @@
 | Supabase | Auth, user-scoped employee rosters, early-access table and rate-limit counters | Login email/ID, employee roster, leads and hashed counters | Project metadata identifies region **eu-north-1**; verify vendor infrastructure/backup/transfer details | Account DPA, subprocessors, backups, breach notifications, operational retention |
 | Cloudflare | Pages site/functions, Turnstile and edge infrastructure | Client IP/request metadata, challenge verification, server requests and operational logs | Geographic processing and log retention not verified | DPA/terms, subprocessors, logging and security configs |
 | Google Gemini | Current AI generation | Reduced but potentially identifiable screening context, user questions/history | Provider processing locations, training/retention settings not verified | Confirm exact API/service, applicable agreement, training/data-use terms, deletion and transfer conditions |
+| Stripe | Configured production subscription billing and hosted checkout/portal; live checkout disabled | Customer billing identity, subscription, invoice and payment metadata; payment details entered into Stripe-hosted checkout | Account-specific processing and retention not verified | Applicable agreement, DPA/roles, subprocessors, transfers, financial retention and incident terms |
 | Anthropic (conditional) | Alternative model call if API key enabled | Similar AI context as Gemini | Not verified / may not be active | Confirm whether secret is configured in production before listing as live vendor |
 
 ## What the source code establishes
