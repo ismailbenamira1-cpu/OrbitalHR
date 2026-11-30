@@ -20,6 +20,7 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(!config||(!live&&config.url!==STAGING)||(live?env.BILLING_LIVE_CHECKOUT_ENABLED:env.BILLING_CHECKOUT_TEST_ENABLED)!=='true'||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')) return apiReply({error:'Checkout unavailable'},503);
  const user=await authenticatePreview(request,config,fetcher);
  if(!user) return apiReply({error:'Verified sign-in required'},401);
+ if(live&&await rpc(config,'is_verified_billing_owner',{p_user:user},fetcher)!==true)return apiReply({error:'Company verification required'},403);
  // Explicit consent to exact offered plan, including founding transition.
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
