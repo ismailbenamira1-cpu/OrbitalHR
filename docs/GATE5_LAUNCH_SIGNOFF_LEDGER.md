@@ -57,3 +57,14 @@ This is the authoritative *operational* list of Gate 5 release blockers. Drafts 
 
 ## Privacy operational checkpoint — 30 November 2026
 Founder confirmed completion of the requested fictional employee CSV export, correction, re-export and deletion/refresh browser rehearsal. Interpreted as passing all three tests; founder-reported, not independently observed. Previous owner isolation evidence remains applicable. G5-06 remains partial: verified whole-account closure, secure request intake and provider retention limitations remain untested. No change to employee name fields or AI integration. Founder confirmed correspondence authorization, unregistered individual operation and monitored MFA-protected privacy mailbox. Unpaid Gemini real-data processing restriction remains unresolved.
+
+## Consolidated release review — 30 November 2026 (supersedes older status descriptions)
+- G5-01 partial: founder confirmed authorized correspondence and individual unregistered operation; actual place of business and registration position remain to establish.
+- G5-02 noncharging preparation complete; founder confirmed tax settings; live entitlement and genuine payment acceptance outstanding.
+- G5-03/04 drafts updated for Stripe and deployed single-owner closure; staged snapshots synchronized; counsel review, final terms acceptance and DPA execution outstanding.
+- G5-05 vendor diligence remains open, including applicable AI data-use terms and supplier retention/transfer evidence.
+- G5-06/07 partial: founder-reported export/correction/deletion passed; production closure rollback and isolated concurrency tests passed; Cloudflare deployment founder-confirmed, postmerge CI passed. Authenticated REST and Stripe-session rehearsal, retention schedule and backup limits remain open.
+- G5-08 partial: mailbox monitoring/MFA founder-confirmed; incident tabletop, escalation and access review outstanding.
+- G5-09 early-access technical controls passed; marketing consent/opt-out and notice acceptance outstanding.
+- G5-10/11/12 qualified legal review, live notice and agreement acceptance, final operational verification and founder release decision outstanding.
+- No real customer closure or live payment performed. Identifiable-roster launch remains NO-GO pending blockers. No employee-name or AI feature changes authorized by this review.
