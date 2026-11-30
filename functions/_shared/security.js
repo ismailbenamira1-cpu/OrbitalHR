@@ -38,8 +38,9 @@ export async function authorizeAi(request, env) {
     return { error: apiReply({ success: false, error: 'Authentication service temporarily unavailable.' }, 503) };
   }
   // Staging billing is fail-closed; production authorization remains unchanged.
-  if (url.replace(/\/$/,'') === 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true') {
-    if (url.replace(/\/$/,'') !== 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED !== 'true' || !user.email_confirmed_at) return {error:apiReply({success:false,error:'Billing preview unavailable.'},503)};
+  const liveBilling=env.BILLING_LIVE_ENFORCEMENT_ENABLED==='true';
+  if (liveBilling || url.replace(/\/$/,'') === 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true') {
+    if ((liveBilling ? url !== 'https://icqxruzjlnykxvpgzoyh.supabase.co' || new URL(request.url).origin !== 'https://orbitalhr.pages.dev' : url.replace(/\/$/,'') !== 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED !== 'true') || !user.email_confirmed_at) return {error:apiReply({success:false,error:'Billing preview unavailable.'},503)};
     try {
       const response=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/has_billing_entitlement',{method:'POST',headers:{apikey:key,Authorization:bearer,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(7500)});
       if(!response.ok)return {error:apiReply({success:false,error:'Billing verification unavailable.'},503)};
