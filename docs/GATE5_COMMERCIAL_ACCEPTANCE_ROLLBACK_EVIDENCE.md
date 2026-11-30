@@ -1,0 +1,3 @@
+# Commercial acceptance migration — staging evidence
+
+30 November 2026. Migration draft 395f1eb executed with final COMMIT replaced by ROLLBACK on OrbitalHR-Staging. SQL execution succeeded; has_function_privilege returned anon=false, authenticated=false, service_role=true for record_billing_acceptance(uuid,uuid,text,text). A separate post-rollback query confirmed the original constraint CHECK ((terms_version = 'founding-12-standard-v1'::text)). No production changes. No fixture acceptance inserted and no Stripe calls. Positive v2 acceptance, invalid version rejection, old attempt replay and transactional checkout integration remain untested. Do not activate checkout based on this evidence alone.
