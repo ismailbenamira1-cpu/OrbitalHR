@@ -32,3 +32,6 @@
 - Define and test retention/deletion periods for each data category separately.
 
 **Do not publish the register as a verified assurance until evidence is collected.**
+
+## Founder decision — 30 November 2026
+Founder confirms unpaid Gemini API tier and selects Option A: fictional-data demonstrations only for unpaid AI; defer paid upgrade until necessary. Before real employee AI processing, verify applicable paid-service terms and safeguards or implement effective server-side prevention of real-data transmission. Existing pseudonymization is not sufficient evidence of anonymity. No upgrade authorized.
