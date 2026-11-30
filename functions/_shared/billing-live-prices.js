@@ -5,7 +5,7 @@ export const LIVE_BILLING_PRICES = Object.freeze({
 });
 export async function verifyLiveBillingPrice(plan,key,fetcher=fetch){
  const expected=Object.hasOwn(LIVE_BILLING_PRICES,plan)?LIVE_BILLING_PRICES[plan]:null;
- if(!expected||typeof key!=='string'||!/^sk_live_/.test(key))throw Error('Invalid live billing configuration');
+ if(!expected||typeof key!=='string'||!/^(?:sk|rk)_live_/.test(key))throw Error('Invalid live billing configuration');
  const response=await fetcher('https://api.stripe.com/v1/prices/'+expected.id,{headers:{Authorization:'Bearer '+key,'Stripe-Version':'2024-10-28.acacia'},signal:AbortSignal.timeout(7500)});
  if(!response.ok)throw Error('Live price verification failed');
  const p=await response.json();
