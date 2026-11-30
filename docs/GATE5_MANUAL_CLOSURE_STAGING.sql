@@ -28,3 +28,12 @@ execute replace(d,'if caller is null then return false; end if;','if caller is n
 end if;
 end $patch$;
 commit;
+
+-- Sequential rollback rehearsal passed: authenticated insert denied, update/delete zero rows,
+-- repeat scoped erasure, unchanged baseline roster and billing account counts.
+-- Operator closure must serialize with roster writes: acquire SHARE ROW EXCLUSIVE lock
+-- on public.employee_rosters before inserting the verified owner's closure marker and
+-- deleting that owner's roster. Use a short lock_timeout and retry on timeout.
+-- Verify exact organization/owner scope externally before any such transaction.
+-- This is an operational design, not a tested concurrency guarantee. Existing AI requests
+-- and billing endpoints require separate closure handling. No production deployment authorized here.
