@@ -17,6 +17,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: node tests/commercial-screening.mjs
+      - run: node tests/commercial-checkout-interlock.mjs
       - name: Audit external AI references in tracked application source
         shell: bash
         run: |
