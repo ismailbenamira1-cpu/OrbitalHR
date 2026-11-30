@@ -1,0 +1,47 @@
+name: Production billing SQL validation
+on:
+  push:
+    branches: [gate5/billing-foundation]
+  workflow_dispatch:
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: local_test_only
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create disposable Supabase-compatible baseline
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create role service_role bypassrls;
+          create schema auth;
+          create table auth.users(id uuid primary key);
+          create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+          create table public.employee_rosters(id uuid primary key, user_id uuid references auth.users(id));
+          alter table public.employee_rosters enable row level security;
+          SQL
+      - name: Execute production draft
+        run: psql -v ON_ERROR_STOP=1 -f docs/GATE5_PRODUCTION_BILLING_CONSOLIDATED_DRAFT.sql
+      - name: Assert isolation and deferred enforcement
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if has_table_privilege('authenticated','public.organization_billing_owners','INSERT') then raise exception 'Unsafe owner grant'; end if;
+            if has_function_privilege('authenticated','public.allocate_billing_plan(uuid)','EXECUTE') then raise exception 'Unsafe allocation grant'; end if;
+            if exists(select 1 from pg_policies where tablename='employee_rosters' and policyname like 'billing_%') then raise exception 'Premature enforcement'; end if;
+            if public.is_verified_billing_owner(gen_random_uuid()) then raise exception 'Unknown owner accepted'; end if;
+          end $$;
+          SQL
