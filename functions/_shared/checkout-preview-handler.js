@@ -28,6 +28,11 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
  if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='founding-12-standard-v1') return apiReply({error:'Offer acceptance required'},400);
+ // Opt-in rehearsal only; existing sandbox billing tests remain unaffected.
+ if(!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true'){
+  if(await rpc(config,'has_current_legal_acceptance',{p_user:user},fetcher)!==true)return apiReply({error:'Current legal acceptance required'},403);
+  if(await rpc(config,'has_current_dpa_execution',{p_user:user},fetcher)!==true)return apiReply({error:'Executed DPA required'},403);
+ }
  const a=await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
  if(a?.plan==='waitlist') return apiReply({error:'Founding offers temporarily reserved'},409);
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
