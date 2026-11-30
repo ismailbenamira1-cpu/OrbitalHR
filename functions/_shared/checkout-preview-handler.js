@@ -21,6 +21,8 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const user=await authenticatePreview(request,config,fetcher);
  if(!user) return apiReply({error:'Verified sign-in required'},401);
  if(live&&await rpc(config,'is_verified_billing_owner',{p_user:user},fetcher)!==true)return apiReply({error:'Company verification required'},403);
+ // Temporary release interlock: approved legal acceptance is not deployed.
+ if(live) return apiReply({error:'Commercial checkout pending legal approval'},503);
  // Explicit consent to exact offered plan, including founding transition.
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
