@@ -1,11 +1,13 @@
 import {apiReply} from './security.js';
-import {previewConfig,authenticatePreview,activateTrial} from './billing-preview.js';
+import {previewConfig,productionBillingConfig,authenticatePreview,activateTrial} from './billing-preview.js';
 export async function handleOffer(request,env,fetcher=fetch){
  try{
- const config=previewConfig(env,request);
- if(!config||config.url!=='https://clijflnmtyqjexocbjqq.supabase.co'||env.BILLING_OFFER_TEST_ENABLED!=='true')return apiReply({error:'Offer unavailable'},503);
+ const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
+ const config=live?productionBillingConfig(env,request):previewConfig(env,request);
+ if(!config||(live?env.BILLING_LIVE_OFFER_ENABLED:env.BILLING_OFFER_TEST_ENABLED)!=='true')return apiReply({error:'Offer unavailable'},503);
  const user=await authenticatePreview(request,config,fetcher);
  if(!user)return apiReply({error:'Verified sign-in required'},401);
+ if(live){const v=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});if(!v.ok||await v.json()!==true)return apiReply({error:'Company verification required'},403);}
  const account=await activateTrial(config,user,fetcher);
  if(account.subscription_status!=='none')return apiReply({error:'Existing subscription'},409);
  const r=await fetcher(config.url+'/rest/v1/rpc/allocate_billing_plan',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
