@@ -45,3 +45,31 @@ jobs:
             if public.is_verified_billing_owner(gen_random_uuid()) then raise exception 'Unknown owner accepted'; end if;
           end $$;
           SQL
+      - name: Exercise verified company allocation
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users(id) select md5(n::text)::uuid from generate_series(1,12) n;
+          insert into public.billing_accounts(user_id) select id from auth.users;
+          insert into public.organizations(id,display_name) select md5(('org'||n)::text)::uuid,'Test company '||n from generate_series(1,11) n;
+          insert into public.organization_memberships(organization_id,user_id,role)
+          select md5(('org'||n)::text)::uuid,md5(n::text)::uuid,'owner' from generate_series(1,11) n;
+          insert into public.organization_billing_owners(organization_id,user_id)
+          select organization_id,user_id from public.organization_memberships;
+          do $$
+          declare n integer; p text;
+          begin
+            for n in 1..10 loop
+              p:=public.allocate_billing_plan(md5(n::text)::uuid);
+              if p is distinct from 'founding' then raise exception 'Expected founding'; end if;
+            end loop;
+            if public.allocate_billing_plan(md5('11')::uuid) is distinct from 'waitlist' then raise exception 'Expected waitlist'; end if;
+            update public.founding_reservations set state='paid';
+            if public.allocate_billing_plan(md5('11')::uuid) is distinct from 'standard' then raise exception 'Expected standard'; end if;
+            begin
+              perform public.allocate_billing_plan(md5('12')::uuid);
+              raise exception 'Unverified user accepted';
+            exception when raise_exception then
+              if sqlerrm <> 'Verified company billing owner required' then raise; end if;
+            end;
+          end $$;
+          SQL
