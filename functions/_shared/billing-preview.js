@@ -29,10 +29,15 @@ export async function activateTrial(config, userId, fetcher = fetch) {
 }
 export async function handleTrial(request, env, fetcher = fetch) {
   try {
-    const config = previewConfig(env,request);
+    const config = new URL(request.url).origin === 'https://orbitalhr.pages.dev' ? productionBillingConfig(env,request) : previewConfig(env,request);
     if (!config) return apiReply({error:'Billing preview unavailable'},503);
     const id = await authenticatePreview(request,config,fetcher);
     if (!id) return apiReply({error:'Verified sign-in required'},401);
+    if (new URL(request.url).origin === 'https://orbitalhr.pages.dev') {
+      const res=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:id}),signal:AbortSignal.timeout(7500)});
+      if(!res.ok)return apiReply({error:'Company verification unavailable'},503);
+      if(await res.json()!==true)return apiReply({error:'Company verification required'},403);
+    }
     return apiReply(await activateTrial(config,id,fetcher));
   } catch { return apiReply({error:'Billing temporarily unavailable'},503); }
 }
@@ -42,7 +47,7 @@ export function productionBillingConfig(env,request) {
  const origin='https://orbitalhr.pages.dev';
  if(env.BILLING_LIVE_ENABLED!=='true'||new URL(request.url).origin!==origin||!verifySameOrigin(request))return null;
  const url=env.BILLING_PRODUCTION_SUPABASE_URL;
- if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url||'')||url==='https://clijflnmtyqjexocbjqq.supabase.co'||env.SUPABASE_URL!==url||env.VITE_SUPABASE_URL!==url)return null;
+ if(url!=='https://icqxruzjlnykxvpgzoyh.supabase.co'||env.SUPABASE_URL!==url||env.VITE_SUPABASE_URL!==url)return null;
  if(!env.BILLING_PRODUCTION_ANON_KEY||!env.BILLING_PRODUCTION_SERVICE_ROLE_KEY)return null;
  return {url,anon:env.BILLING_PRODUCTION_ANON_KEY,service:env.BILLING_PRODUCTION_SERVICE_ROLE_KEY};
 }
