@@ -143,6 +143,38 @@ revoke all on public.billing_webhook_events from public,anon,authenticated;
 grant select,insert,update,delete on public.billing_webhook_events to service_role;
 
 
+-- SOURCE: PRODUCTION_COMPANY_BILLING_DRAFT
+-- REVIEW DRAFT ONLY. Requires organization and billing foundation schemas.
+-- One verified billing owner per company; no existing users automatically enrolled.
+
+CREATE TABLE public.organization_billing_owners (
+ organization_id uuid PRIMARY KEY REFERENCES public.organizations(id) ON DELETE RESTRICT,
+ user_id uuid NOT NULL UNIQUE REFERENCES public.billing_accounts(user_id) ON DELETE RESTRICT,
+ verified_at timestamptz NOT NULL DEFAULT now(),
+ FOREIGN KEY (organization_id,user_id) REFERENCES public.organization_memberships(organization_id,user_id) ON DELETE RESTRICT
+);
+ALTER TABLE public.organization_billing_owners ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.organization_billing_owners FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.organization_billing_owners TO service_role;
+-- Stable mapping: reassignment requires a separately reviewed transfer procedure.
+CREATE FUNCTION public.is_verified_billing_owner(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT EXISTS (
+ SELECT 1 FROM public.organization_billing_owners b
+ JOIN public.organizations o ON o.id=b.organization_id
+ JOIN public.organization_memberships m ON m.organization_id=b.organization_id AND m.user_id=b.user_id
+ WHERE b.user_id=p_user AND o.lifecycle_state='active'
+ AND m.role='owner' AND m.membership_state='active'
+ )
+$$;
+REVOKE ALL ON FUNCTION public.is_verified_billing_owner(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.is_verified_billing_owner(uuid) TO service_role;
+-- Required before activation: enforce this predicate inside allocation and binding RPCs,
+-- verify company identity manually, prevent duplicate organizations, and test closure.
+-- Existing user-level roster policies remain unchanged.
+
+
+
 -- SOURCE: FOUNDING_RESERVATIONS_STAGING
 -- Review draft; run only after billing foundation in isolated staging.
 
@@ -168,6 +200,7 @@ begin
  perform pg_catalog.pg_advisory_xact_lock(8675309);
  select * into r from public.founding_reservations where user_id=p_user;
  if found then return r; end if;
+ if not public.is_verified_billing_owner(p_user) then raise exception 'Verified company billing owner required'; end if;
  if not exists(select 1 from public.billing_accounts where user_id=p_user and subscription_status='none' and stripe_subscription_id is null) then
    raise exception 'Account not eligible';
  end if;
@@ -236,7 +269,7 @@ declare a public.billing_accounts; r public.founding_reservations;
 begin
  if p_customer is null or p_customer !~ '^cus_[A-Za-z0-9]+$' or p_origin is null or p_origin <> 'https://orbitalhr.pages.dev' or (p_session is not null and p_session !~ '^cs_live_[A-Za-z0-9]+$') then raise exception 'Invalid binding'; end if;
  select * into a from public.billing_accounts where user_id=p_user for update;
- if not found or a.subscription_status<>'none' or a.stripe_subscription_id is not null or (a.stripe_customer_id is not null and a.stripe_customer_id<>p_customer) then raise exception 'Account not eligible'; end if;
+ if not found or not public.is_verified_billing_owner(p_user) or a.billing_hold or a.subscription_status<>'none' or a.stripe_subscription_id is not null or (a.stripe_customer_id is not null and a.stripe_customer_id<>p_customer) then raise exception 'Account not eligible'; end if;
  select * into r from public.founding_reservations where user_id=p_user and attempt_id=p_attempt for update;
  if not found or r.state<>'reserved' or (r.bound_customer_id is not null and r.bound_customer_id<>p_customer) or (r.checkout_origin is not null and r.checkout_origin<>p_origin) or (r.stripe_session_id is not null and r.stripe_session_id is distinct from p_session) then raise exception 'Attempt mismatch'; end if;
  if p_session is not null and (r.bound_customer_id is null or r.checkout_origin is null) then raise exception 'Persist attempt before session creation'; end if;
@@ -308,7 +341,7 @@ declare a public.billing_accounts; r public.standard_checkout_attempts;
 begin
  if p_customer is null or p_customer !~ '^cus_[A-Za-z0-9]+$' or p_origin is null or p_origin <> 'https://orbitalhr.pages.dev' or (p_session is not null and p_session !~ '^cs_live_[A-Za-z0-9]+$') then raise exception 'Invalid binding'; end if;
  select * into a from public.billing_accounts where user_id=p_user for update;
- if not found or a.offered_plan is distinct from 'standard' or a.subscription_status<>'none' or a.stripe_subscription_id is not null or (a.stripe_customer_id is not null and a.stripe_customer_id<>p_customer) then raise exception 'Account not eligible'; end if;
+ if not found or not public.is_verified_billing_owner(p_user) or a.billing_hold or a.offered_plan is distinct from 'standard' or a.subscription_status<>'none' or a.stripe_subscription_id is not null or (a.stripe_customer_id is not null and a.stripe_customer_id<>p_customer) then raise exception 'Account not eligible'; end if;
  select * into r from public.standard_checkout_attempts where user_id=p_user and attempt_id=p_attempt for update;
  if not found or r.state<>'reserved' or (r.bound_customer_id is not null and r.bound_customer_id<>p_customer) or (r.checkout_origin is not null and r.checkout_origin<>p_origin) or (r.stripe_session_id is not null and r.stripe_session_id is distinct from p_session) then raise exception 'Attempt mismatch'; end if;
  if p_session is not null and (r.bound_customer_id is null or r.checkout_origin is null) then raise exception 'Persist attempt first'; end if;
@@ -349,7 +382,7 @@ begin
 end $$;
 revoke all on function public.apply_allocated_payment(text,uuid,text,text,text,text,bigint,text,timestamptz,boolean) from public,anon,authenticated;
 grant execute on function public.apply_allocated_payment(text,uuid,text,text,text,text,bigint,text,timestamptz,boolean) to service_role;
-revoke execute on function public.record_verified_billing_payment(text,uuid,text,text,text,bigint,timestamptz,boolean) from service_role;
+drop function public.record_verified_billing_payment(text,uuid,text,text,text,bigint,timestamptz,boolean);
 
 
 -- SOURCE: LIFECYCLE_STAGING
@@ -395,7 +428,7 @@ create function public.record_billing_acceptance(p_user uuid,p_attempt uuid,p_pl
 declare a public.billing_accounts; actual uuid;
 begin
 select * into a from public.billing_accounts where user_id=p_user for update;
-if not found or a.billing_hold or a.offered_plan is distinct from p_plan or a.subscription_status<>'none' or p_terms is distinct from 'founding-12-standard-v1' then raise exception 'Invalid acceptance'; end if;
+if not found or not public.is_verified_billing_owner(p_user) or a.billing_hold or a.offered_plan is distinct from p_plan or a.subscription_status<>'none' or p_terms is distinct from 'founding-12-standard-v1' then raise exception 'Invalid acceptance'; end if;
 if p_plan='founding' then select attempt_id into actual from public.founding_reservations where user_id=p_user and state='reserved'; elsif p_plan='standard' then select attempt_id into actual from public.standard_checkout_attempts where user_id=p_user and state='reserved'; end if;
 if actual is null or actual is distinct from p_attempt then raise exception 'Attempt mismatch'; end if;
 insert into public.billing_acceptances(user_id,attempt_id,plan,terms_version) values(p_user,p_attempt,p_plan,p_terms) on conflict(attempt_id) do nothing;
@@ -480,37 +513,6 @@ end $$;
 revoke all on function public.queue_founding_transition() from public,anon,authenticated;
 grant execute on function public.queue_founding_transition() to service_role;
 create trigger queue_founding_transition after insert on public.billing_paid_invoices for each row execute function public.queue_founding_transition();
-
-
--- SOURCE: PRODUCTION_COMPANY_BILLING_DRAFT
--- REVIEW DRAFT ONLY. Requires organization and billing foundation schemas.
--- One verified billing owner per company; no existing users automatically enrolled.
-
-CREATE TABLE public.organization_billing_owners (
- organization_id uuid PRIMARY KEY REFERENCES public.organizations(id) ON DELETE RESTRICT,
- user_id uuid NOT NULL UNIQUE REFERENCES public.billing_accounts(user_id) ON DELETE RESTRICT,
- verified_at timestamptz NOT NULL DEFAULT now(),
- FOREIGN KEY (organization_id,user_id) REFERENCES public.organization_memberships(organization_id,user_id) ON DELETE RESTRICT
-);
-ALTER TABLE public.organization_billing_owners ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.organization_billing_owners FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON public.organization_billing_owners TO service_role;
--- Stable mapping: reassignment requires a separately reviewed transfer procedure.
-CREATE FUNCTION public.is_verified_billing_owner(p_user uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
- SELECT EXISTS (
- SELECT 1 FROM public.organization_billing_owners b
- JOIN public.organizations o ON o.id=b.organization_id
- JOIN public.organization_memberships m ON m.organization_id=b.organization_id AND m.user_id=b.user_id
- WHERE b.user_id=p_user AND o.lifecycle_state='active'
- AND m.role='owner' AND m.membership_state='active'
- )
-$$;
-REVOKE ALL ON FUNCTION public.is_verified_billing_owner(uuid) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.is_verified_billing_owner(uuid) TO service_role;
--- Required before activation: enforce this predicate inside allocation and binding RPCs,
--- verify company identity manually, prevent duplicate organizations, and test closure.
--- Existing user-level roster policies remain unchanged.
 
 
 -- SOURCE: PRODUCTION_COMPANY_ELIGIBILITY_DRAFT
