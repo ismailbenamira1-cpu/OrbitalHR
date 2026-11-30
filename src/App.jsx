@@ -484,6 +484,7 @@ export default function App() {
   async function handleSaveEmployee(e) {
     e.preventDefault();
     if (!empForm.name.trim()) return;
+    if (!editingEmpId && employees.length >= 50) { alert('The roster limit is 50 employees. Edit or remove an existing record before adding another.'); return; }
     const visaFields = { visa_authorized_days: empForm.visaAuthorizedDays || null, visa_extension_status: empForm.visaExtensionStatus || 'Not approved', visa_extended_days: empForm.visaExtendedDays || null };
     if (visaFields.visa_extension_status === 'Approved' && (!visaFields.visa_extended_days || !['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion))) { alert('Enter the approved total stay for a supported extension route.'); return; }
     const visaCheck = evaluatePillars(empForm).visa;
@@ -909,7 +910,7 @@ const generateAiBrief = async (employee) => {
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
             >
-              <Plus className="h-4 w-4" /> Add Employee
+              <Plus className="h-4 w-4" /> Add Employee ({employees.length}/50)
             </button>
           </div>
         </div>
