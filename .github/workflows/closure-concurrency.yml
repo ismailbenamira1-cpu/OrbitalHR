@@ -1,0 +1,59 @@
+name: Closure concurrency
+on:
+  push:
+    branches: ['gate5/closure-acceptance']
+  workflow_dispatch:
+jobs:
+  concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test independent sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role authenticated;
+          create schema auth;
+          create table auth.users(id uuid primary key);
+          create function auth.uid() returns uuid language sql stable as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$;
+          grant usage on schema auth to authenticated;
+          create table public.employee_rosters(user_id uuid references auth.users, employee_name text);
+          alter table public.employee_rosters enable row level security;
+          grant select,insert,update,delete on public.employee_rosters to authenticated;
+          create policy owner on public.employee_rosters to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+          create table public.manual_account_closures(user_id uuid primary key references auth.users, closed_at timestamptz default now(), erased_at timestamptz);
+          alter table public.manual_account_closures enable row level security;
+          grant select on public.manual_account_closures to authenticated;
+          create policy own_marker on public.manual_account_closures for select to authenticated using(user_id=auth.uid());
+          create policy closure_roster_block on public.employee_rosters as restrictive to authenticated using(not exists(select 1 from public.manual_account_closures where user_id=auth.uid())) with check(not exists(select 1 from public.manual_account_closures where user_id=auth.uid()));
+          insert into auth.users values ('00000000-0000-0000-0000-000000000001');
+          SQL
+          # Extract the actual operator function, rather than maintaining a second copy.
+          sed -n '/^create or replace function public.operator_close_roster/,/^end \$fn\$;/p' docs/GATE5_MANUAL_CLOSURE_STAGING.sql > /tmp/operator.sql
+          test -s /tmp/operator.sql
+          psql -v ON_ERROR_STOP=1 -f /tmp/operator.sql
+          psql -v ON_ERROR_STOP=1 -c "begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'; insert into public.employee_rosters values ('00000000-0000-0000-0000-000000000001','synthetic'); select pg_sleep(3); commit;" &
+          writer=$!
+          for i in {1..30}; do
+            if [ "$(psql -Atc "select count(*) from pg_stat_activity where pid<>pg_backend_pid() and wait_event='PgSleep' and query like '%synthetic%'")" -gt 0 ]; then break; fi
+            sleep .1
+          done
+          test "$i" -lt 30
+          psql -v ON_ERROR_STOP=1 -c "select public.operator_close_roster('00000000-0000-0000-0000-000000000001');"
+          wait "$writer"
+          test "$(psql -Atc 'select count(*) from public.employee_rosters')" = 0
+          if psql -v ON_ERROR_STOP=1 -c "set role authenticated; set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'; insert into public.employee_rosters values ('00000000-0000-0000-0000-000000000001','blocked');"; then exit 1; fi
+          test "$(psql -Atc 'select count(*) from public.employee_rosters')" = 0
