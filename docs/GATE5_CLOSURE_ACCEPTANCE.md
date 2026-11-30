@@ -9,3 +9,6 @@ Verify requester authority and exact single-owner organization mapping. Suspend 
 
 ## Release
 Production marker table, RLS, quota guard and operator function must precede application deployment. Verify actual production schema, permissions, rollback assertions and REST access. Keep live billing disabled until separate commercial approval. Existing sessions, auth sign-in and provider retention are separate controls.
+
+## Production evidence — 30 November 2026
+Production closure table, restrictive roster policy, quota guard and operator function installed. Before/after counts: five roster records, one billing account, zero closure markers. Synthetic rollback assertions passed for scoped deletion, repeat closure, own marker visibility, roster denial and AI quota denial. PR #4 merged at 65968219a52a9589c00ace4d7a2586f52da0c454. Founder confirmed Cloudflare production deployment successful. Public audit 46447272180 and regression 46447272059 completed successfully. Actual authenticated REST closure test and Stripe outstanding-session rehearsal remain outstanding; no real account closure or payment performed. Conditional technical acceptance only, not legal or commercial launch approval.
