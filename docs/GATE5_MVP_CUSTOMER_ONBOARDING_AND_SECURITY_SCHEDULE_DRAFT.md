@@ -6,8 +6,8 @@
 2. Present the reviewed public Privacy Policy and Terms; record version/date and affirmative acceptance if using a click-through contract. Obtain the customer DPA where required; don't treat a footer link as acceptance.
 3. Give the customer appropriate employee-data notice template and confirm they have authority to supply identifiable employee information, including applicable worker notices/consents.
 4. Clearly describe current **single-login roster model**, not a multi-user enterprise workspace; no shared organization administration.
-5. Explain the scope and limitations of the screening matrix and AI feature, including the provider, possible cross-border processing, pseudonymization limitations and human review requirement.
-6. Obtain only supported fields (employee names, route, role, days, payroll and selected visa/SS certificate facts). Discourage unnecessary identity/health/salary uploads and AI free-text identifiers.
+5. Explain the scope and limitations of the screening matrix and structured reports, including international infrastructure processing and human review requirements; external AI is excluded from the proposed commercial scope.
+6. Obtain only supported fields (employee names, route, role, days, payroll and selected visa/SS certificate facts). Discourage unnecessary identity/health/salary uploads and unnecessary free-text identifiers.
 7. Confirm account security (unique email sign-in, device security and operational practices); avoid sharing email or login credentials among multiple HR users.
 8. Provide monitored privacy/contact route, instructions for correcting/deleting individual entries, and a manual inquiry route for broader access/deletion requests. Do **not** promise self-service company closure.
 9. Assess whether customer location or worker geography introduces additional privacy, employment or AI obligations; escalate complex cases for legal review.
@@ -21,7 +21,7 @@
 | Authorization | RLS limits roster rows to user_id; privileged lead table is service-only | Previously tested owner isolation; verify any new functions and releases |
 | Tenant segregation | Individual-account owner isolation only | No company tenancy; do not promise multiuser company isolation |
 | Transport/security | HTTPS to web/API providers and secrets kept server-side | Verify provider configuration, no public exposure or sensitive logs |
-| Provider AI minimization | Roster name aliases and limited screening projection | Tested for known identifiers; not complete anonymization |
+| External AI restriction | No external generative AI in commercial screening endpoints | Branch implementation; integrated and deployed verification pending |
 | Abuse protection | Cloudflare Turnstile, limited registration and AI quotas | Tested paths; monitor and manage expired counters |
 | Incident response | Founder email, draft runbook | Response drills, notification procedures and escalation still to establish |
 | Continuity/backup | Provider-backed hosting and prospective restore plan | Restore test, backup availability, RPO/RTO and deletion treatment not verified |
