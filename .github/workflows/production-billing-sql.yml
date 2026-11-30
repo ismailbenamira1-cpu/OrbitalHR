@@ -27,7 +27,7 @@ jobs:
           create role authenticated;
           create role service_role bypassrls;
           create schema auth;
-          create table auth.users(id uuid primary key);
+          create table auth.users(id uuid primary key, email_confirmed_at timestamptz);
           create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
           create table public.employee_rosters(id uuid primary key, user_id uuid references auth.users(id));
           alter table public.employee_rosters enable row level security;
@@ -71,5 +71,23 @@ jobs:
             exception when raise_exception then
               if sqlerrm <> 'Verified company billing owner required' then raise; end if;
             end;
+          end $$;
+          SQL
+      - name: Execute onboarding migration and verify duplicate protection
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/GATE5_PRODUCTION_ONBOARDING_DRAFT.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users(id,email_confirmed_at) values (md5('new-owner')::uuid,now()),(md5('duplicate-owner')::uuid,now());
+          select public.onboard_verified_company(md5('new-owner')::uuid,'Verified test company','ca:on:test-company');
+          do $$
+          begin
+            if not public.is_verified_billing_owner(md5('new-owner')::uuid) then raise exception 'Owner not verified'; end if;
+            if has_function_privilege('authenticated','public.onboard_verified_company(uuid,text,text)','EXECUTE') then raise exception 'Unsafe onboarding grant'; end if;
+            begin
+              perform public.onboard_verified_company(md5('duplicate-owner')::uuid,'Duplicate company','ca:on:test-company');
+              raise exception 'Duplicate accepted';
+            exception when unique_violation then null;
+            end;
+            if exists(select 1 from public.billing_accounts where user_id=md5('duplicate-owner')::uuid) then raise exception 'Partial onboarding'; end if;
           end $$;
           SQL
