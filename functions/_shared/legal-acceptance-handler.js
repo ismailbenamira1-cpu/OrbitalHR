@@ -11,21 +11,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(parsed.error)return parsed.error;
   const b=parsed.body;
   if(!b||typeof b!=='object'||Array.isArray(b))return apiReply({error:'Invalid request'},400);
-  if(b.action==='release'){
-   const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
-   if(!res.ok)throw Error('Release lookup unavailable');
-   const rows=await res.json();
-   if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid release response');
-   if(rows.length===0)return apiReply({release:null});
-   const r=rows[0];
-   if(!r||!Number.isFinite(Date.parse(r.effective_at)))throw Error('Invalid effective date');
-   if(Date.parse(r.effective_at)>Date.now())return apiReply({release:null});
-   // No draft or arbitrary URL fallback. Published snapshot manifest must match database.
-   const manifest=JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
-   if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))return apiReply({release:null});
-   const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
-   return apiReply({release:{approved:true,id:r.release_id,termsSha:r.terms_sha256,privacySha:r.privacy_sha256,termsUrl:root+'terms.html',privacyUrl:root+'privacy.html'}});
-  }
+  if(b.action==='release')return apiReply({release:await currentRelease(config,env,request,fetcher)});
   if(b.action==='onboarding'){
    const checks=await Promise.all(['has_current_legal_acceptance','has_current_dpa_execution'].map(async name=>{
     const res=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
@@ -40,6 +26,8 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(b.action==='status'){
    name='has_current_legal_acceptance';args={p_user:user};
   }else if(b.action==='accept'&&typeof b.release==='string'&&/^[a-zA-Z0-9._-]{1,100}$/.test(b.release)&&typeof b.termsSha==='string'&&/^[a-f0-9]{64}$/.test(b.termsSha)&&typeof b.privacySha==='string'&&/^[a-f0-9]{64}$/.test(b.privacySha)&&b.termsAccepted===true&&b.privacyAcknowledged===true){
+   const release=await currentRelease(config,env,request,fetcher);
+   if(!release||release.id!==b.release||release.termsSha!==b.termsSha||release.privacySha!==b.privacySha)return apiReply({error:'Approved published release required'},409);
    name='record_legal_acceptance';args={p_user:user,p_release:b.release,p_terms_sha:b.termsSha,p_privacy_sha:b.privacySha,p_terms:true,p_privacy:true};
   }else return apiReply({error:'Invalid legal acceptance'},400);
   const response=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
@@ -50,3 +38,28 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   return apiReply({accepted});
  }catch{return apiReply({error:'Legal acceptance temporarily unavailable'},503);}
 }
+
+async function currentRelease(config,env,request,fetcher){
+   const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
+   if(!res.ok)throw Error('Release lookup unavailable');
+   const rows=await res.json();
+   if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid release response');
+   if(rows.length===0)return null;
+   const r=rows[0];
+   if(!r||!Number.isFinite(Date.parse(r.effective_at)))throw Error('Invalid effective date');
+   if(Date.parse(r.effective_at)>Date.now())return null;
+   // No draft or arbitrary URL fallback. Published snapshot manifest must match database.
+   const manifest=JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
+   if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))return null;
+   const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
+   for(const [file,expected] of [['terms.html',r.terms_sha256],['privacy.html',r.privacy_sha256]]){
+    if(!env.ASSETS?.fetch)throw Error('Published assets unavailable');
+    const asset=await env.ASSETS.fetch(new Request(new URL(root+file,request.url)));
+    if(!asset.ok||!asset.headers.get('content-type')?.includes('text/html'))throw Error('Published document unavailable');
+    const bytes=await asset.arrayBuffer();
+    if(bytes.byteLength>524288)throw Error('Document too large');
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(digest!==expected)throw Error('Published document fingerprint mismatch');
+   }
+   return {approved:true,id:r.release_id,termsSha:r.terms_sha256,privacySha:r.privacy_sha256,termsUrl:root+'terms.html',privacyUrl:root+'privacy.html'};
+  }
