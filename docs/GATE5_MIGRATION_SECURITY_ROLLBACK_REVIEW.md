@@ -1,0 +1,7 @@
+# Migration security and rollback review
+
+30 November 2026 — staging only. Baseline roster ownership policies permissive; billing insert/update and closure policies restrictive. No accounts above 50 rows. Original acceptance constraint permits founding-12-standard-v1 only.
+
+Combined rollback transaction verified anon/authenticated cannot execute prepare_legal_checkout, lock_checkout_readiness, enforce_roster_capacity, coordinate_legal_release_write or record_billing_acceptance; no SELECT/INSERT/UPDATE/DELETE on checkout_legal_evidence. Service role can execute checkout and select/insert evidence, cannot update/delete/truncate evidence. Evidence RLS enabled. Transaction rolled back.
+
+Rollback after persistent deployment: first disable checkout and binding flags, stop new staging activity and reconcile open Stripe test sessions. Preserve all legal and billing evidence; never delete v2 acceptances to restore old constraint. If v2 records exist retain expanded constraint and evidence table, disable new checkout entry point by revoking service execute, and use forward repair. Only restore original constraint/function after proving no v2 evidence and checking dependencies; capture original function definition and grants before deployment. No CASCADE drops. Keep capacity and release coordination controls unless separately reviewed. Verify existing counts and grants after any rollback. Independent concurrency, closure coordination, authenticated REST, Cloudflare settings and actual migration rollback rehearsal remain pending. No production authorization.
