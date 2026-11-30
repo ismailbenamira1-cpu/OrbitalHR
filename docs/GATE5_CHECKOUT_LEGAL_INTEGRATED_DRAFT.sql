@@ -38,6 +38,7 @@ returns jsonb language plpgsql security invoker set search_path='' as $fn$
 declare a jsonb; org uuid; rel text; dpa text; attempt uuid;
 begin
  -- Serialize release changes during this transaction. External Stripe calls remain outside it.
+ if p_terms is distinct from 'commercial-screening-v2' then raise exception 'Current commercial acceptance required'; end if;
  org:=public.lock_checkout_readiness(p_user);
  select release_id into strict rel from public.legal_releases where approved and effective_at<=now();
  select dpa_version into strict dpa from public.legal_dpa_releases where approved and effective_at<=now();
