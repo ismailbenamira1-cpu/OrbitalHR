@@ -6,7 +6,7 @@ export async function onRequest({request,env}) {
   const parsed=await readLimitedJson(request,8192);
   if (parsed.error) return parsed.error;
   const id=parsed.body?.employeeId;
-  if (typeof id!=='string' || !/^[0-9a-f]{8}-[0-9a-f]{27,}$/.test(id))
+  if (typeof id!=='string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
     return apiReply({success:false,error:'Select a saved employee.'},400);
   const auth=await authorizeAi(request,env);
   if (auth.error) return auth.error;
