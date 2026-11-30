@@ -1,0 +1,2 @@
+# Checkout replay staging evidence
+Integrated draft 7e35456, synthetic eligible founding account, transaction rollback. Two service-role calls with identical user, plan and terms returned the same non-null attempt ID (asserted in PL/pgSQL). Counts: founding reservations=1, billing acceptances=1, checkout legal evidence=1 for fixture user. No Stripe requests. This establishes sequential replay within one transaction only; independent concurrent requests and Stripe idempotency remain unverified. No production change. Next: stale legal acceptance and closed-account rejection.
