@@ -101,3 +101,22 @@ test('missing published manifest prevents acceptance',async()=>{
  assert.equal(r.status,409);
  assert.equal(m.calls.some(c=>c.url.includes('/rpc/')),false);
 });
+
+import {handleCheckout} from '../functions/_shared/checkout-preview-handler.js';
+test('checkout legal gate rejects missing or unavailable evidence before allocation',async()=>{
+ for(const [legal,dpa,status] of [[false,true,403],[true,false,403],[null,true,503],[true,null,503]]){
+  const m=mock();
+  const calls=[];
+  const fetcher=async(url,opts)=>{
+   calls.push(url);
+   if(url.endsWith('/has_current_legal_acceptance'))return json(legal,legal===null?503:200);
+   if(url.endsWith('/has_current_dpa_execution'))return json(dpa,dpa===null?503:200);
+   return m.fetcher(url,opts);
+  };
+  const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({plan:'founding',accepted:true,termsVersion:'founding-12-standard-v1'})});
+  const response=await handleCheckout(request,{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic'},fetcher);
+  assert.equal(response.status,status);
+  assert.equal(calls.some(u=>u.includes('prepare_allocated_attempt')||u.includes('api.stripe.com')),false);
+  assert.equal(calls.some(u=>u.endsWith('/has_current_legal_acceptance')),true);
+ }
+});
