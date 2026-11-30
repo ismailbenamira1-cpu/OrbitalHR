@@ -6,7 +6,7 @@ export async function reconcileLifecycle(event,env,fetcher=fetch,live=false){
  const url=live?env.BILLING_PRODUCTION_SUPABASE_URL:env.BILLING_STAGING_SUPABASE_URL;
  const key=live?env.STRIPE_LIVE_SECRET_KEY:env.STRIPE_SECRET_KEY;
  const service=live?env.BILLING_PRODUCTION_SERVICE_ROLE_KEY:env.BILLING_STAGING_SERVICE_ROLE_KEY;
- if(live&&(env.BILLING_LIVE_LIFECYCLE_ENABLED!=='true'||url===STAGING||url!==env.SUPABASE_URL||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url||'')))throw Error('Invalid production context');
+ if(live&&(env.BILLING_LIVE_LIFECYCLE_ENABLED!=='true'||url!=='https://icqxruzjlnykxvpgzoyh.supabase.co'||url!==env.SUPABASE_URL||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url||'')))throw Error('Invalid production context');
  if((!live&&url!==STAGING)||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')||!service||event.livemode!==live||!lifecycleTypes.includes(event.type))throw Error('Invalid lifecycle context');
  const headers={apikey:service,'Content-Type':'application/json'};
  async function get(url,options){const r=await fetcher(url,{...options,signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Upstream unavailable');return r.json();}
