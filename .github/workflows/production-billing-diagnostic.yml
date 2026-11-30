@@ -1,39 +1,9 @@
-name: Production billing diagnostic
+name: Production billing diagnostic (retired)
 on:
   workflow_dispatch:
 permissions: {}
 jobs:
-  diagnostic:
+  retired:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
     steps:
-      - name: Verify production connectivity
-        env:
-          DIAGNOSTIC_SECRET: ${{ secrets.BILLING_DIAGNOSTIC_SECRET }}
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os, re, json, urllib.request, urllib.error
-          secret = os.environ.get("DIAGNOSTIC_SECRET", "")
-          if not re.fullmatch(r"[a-f0-9]{64}", secret):
-              raise SystemExit("Missing or invalid diagnostic secret")
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-          req = urllib.request.Request("https://orbitalhr.pages.dev/api/billing/diagnostic", method="POST", data=b"", headers={"X-Billing-Diagnostic": secret})
-          try:
-              with urllib.request.build_opener(NoRedirect()).open(req, timeout=45) as response:
-                  print("HTTP status:", response.status)
-                  result = json.loads(response.read(4096))
-          except urllib.error.HTTPError as e:
-              raise SystemExit("HTTP status: " + str(e.code))
-          except Exception as e:
-              raise SystemExit("Diagnostic request failed: " + type(e).__name__)
-          names = ("foundingPrice", "standardPrice", "database", "portal")
-          if not isinstance(result, dict) or any(type(result.get(n)) is not bool for n in names):
-              raise SystemExit("Unexpected diagnostic response")
-          for name in names:
-              print(name + ": " + ("PASS" if result[name] else "FAIL"))
-          if not all(result[n] for n in names):
-              raise SystemExit(1)
-          PY
+      - run: echo 'Diagnostic retired; use controlled billing acceptance instead.'
