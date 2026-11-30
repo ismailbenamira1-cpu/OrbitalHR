@@ -60,3 +60,18 @@ test('status returns boolean for authenticated user',async()=>{
  assert.deepEqual(await r.json(),{accepted:false});
  assert.match(m.calls[2].url,/has_current_legal_acceptance$/);
 });
+
+test('onboarding requires both legal acceptance and executed DPA',async()=>{
+ for(const [legal,dpa] of [[true,true],[true,false],[false,true],[false,false]]){
+ const m=mock();
+ const fetcher=async(url,opts)=>url.endsWith('/has_current_legal_acceptance')?json(legal):url.endsWith('/has_current_dpa_execution')?json(dpa):m.fetcher(url,opts);
+ const r=await handleLegalAcceptance(req({action:'onboarding'}),env,fetcher);
+ assert.equal(r.status,200);
+ assert.deepEqual(await r.json(),{legalAccepted:legal,dpaExecuted:dpa,legalReady:legal&&dpa});
+ }
+});
+test('onboarding fails closed when DPA lookup fails',async()=>{
+ const m=mock();
+ const fetcher=async(url,opts)=>url.endsWith('/has_current_dpa_execution')?json({},503):m.fetcher(url,opts);
+ assert.equal((await handleLegalAcceptance(req({action:'onboarding'}),env,fetcher)).status,503);
+});
