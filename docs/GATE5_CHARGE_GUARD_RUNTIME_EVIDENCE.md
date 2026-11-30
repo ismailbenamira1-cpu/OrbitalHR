@@ -1,0 +1,2 @@
+# Charge guard evidence
+Node v22.16.0 executed a manually copied charge predicate from stripe-invoice-reconciliation.js. Nine assertions passed: valid charge accepted; refunded, disputed, uncaptured, partial refund, incorrect captured amount, wrong currency, unsupported method and wrong invoice rejected. This is a focused predicate test, not a full mocked reconciliation chain or actual Stripe delivery. No production changes. Next: execute full module with injected fetch and assert RPC calls and failures.
