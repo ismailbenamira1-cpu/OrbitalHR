@@ -1,5 +1,5 @@
 # OrbitalHR — Interim MVP Retention, Deletion and Verified Request SOP (DRAFT)
-**Status:** Proposed manual process pending validation, not a deployed account-closure feature. **Owner:** Founder, Privacy Officer. **Contact:** ismailbenamira1@gmail.com.
+**Status:** Manual single-owner closure controls deployed; operational acceptance pending. **Owner:** Founder, Privacy Officer. **Contact:** ismailbenamira1@gmail.com.
 
 ## Principle
 Collect only necessary information, keep it no longer than reasonably required for the stated business purpose, and provide a workable means to address verified access, correction, and deletion inquiries. A plan to incorporate later does not defer current privacy duties. This is a proposed interim procedure, not a promise that all deletion has been implemented.
@@ -8,7 +8,7 @@ Collect only necessary information, keep it no longer than reasonably required f
 | Category | Proposed active handling rule | Deletion trigger / operational limitations |
 |---|---|---|
 | Individual employee roster | Retain while needed for authorized account screening; allow signed-in deletion of individual records | Individual-row deletion exists. On verified account/organization closure, manually determine scope and lawfulness before privileged deletion; no company-wide feature exists |
-| Company closure | Founder selected future maximum **30 calendar days after verified company closure** for organization employee records in active DB | **Not implementable as a company-level guarantee in present per-user schema.** Do not advertise it until migrated and tested |
+| Company closure | Founder-approved maximum **30 calendar days after verified closure** for the single-owner active roster | Operator function deployed; no multi-owner guarantee. Final REST and billing rehearsal pending |
 | Supabase Auth account | Retain while needed to provide signed-in service | Requests reviewed manually; deleting an Auth user currently cascades their roster rows, which is unsafe as substitute for a future multiuser company closure |
 | Early-access prospects | Retain until inquiry resolved or an appropriately documented ongoing purpose exists | Review regularly and delete records no longer needed; no automated expiry currently configured. No invented default number of days |
 | Rate-limit counters | Proposed purge of rows with windows older than 7 days | Purge job not configured; audit before claiming automatic cleanup |
@@ -21,7 +21,7 @@ Collect only necessary information, keep it no longer than reasonably required f
 3. Identify scope: one employee row, all rows held by an individual's login, lead entry, authentication data, or future entire organization. **Do not infer company ownership from an email domain or a user's assertion alone.**
 4. Check need for correction, return/export, required records and any narrowly justified preservation. Escalate conflicts to appropriate counsel.
 5. For individual rows, direct the authorized user to the existing in-app delete and verify disappearance; distinguish saved rows from locally exported CSVs.
-6. For whole-account request, develop and test a documented account-specific deletion procedure with a synthetic account **before using any admin deletion against real accounts**. Require a second verification and retain minimal receipt; explicitly explain current inability to self-close.
+6. For whole-account request, use the documented operator-only function only after final acceptance and verified scope. Require a second verification and retain minimal receipt; explicitly explain current inability to self-close.
 7. Never run broad `DELETE FROM auth.users`, never remove another user's rows, and never confuse logout with deletion. Record exactly what data and systems were covered and what vendor/backup copies may remain.
 8. Notify requester of outcome/limitations in a timely manner under applicable law; provide escalation and correction channels.
 9. Maintain a periodic review of old leads, abuse counters, provider retention and outstanding deletion requests; assign a named operator and recurrence only after operational capacity is verified.
@@ -40,7 +40,7 @@ A tested manual procedure for reasonably foreseeable deletion and access request
 - For a verified single-owner closure, identify the exact account and associated organization mapping; inventory roster, authentication, billing, lead and provider records separately. Stop new billing and access through supported controls before deletion. Preserve required financial records and outstanding payment reconciliation; do not cascade-delete billing evidence blindly.
 - Offer secure return of authorized roster data before erasure if requested. Verify identity and scope again before any irreversible action. Record aggregate before/after counts, completion date, exceptions and backup limitations in a private tracker.
 - Weekly review: unresolved requests and overdue actions. Monthly review: resolved leads, obsolete abuse counters and supplier retention evidence. Do not execute cleanup until scope and dependencies have been validated.
-- Rehearsal acceptance: synthetic account only; access/export, correction, individual deletion, account closure scope, cross-account isolation and minimal receipt. No real account deletion in a rehearsal. Full closure remains unverified until a safe test passes.
+- Rehearsal acceptance: synthetic account only; access/export, correction, individual deletion, account closure scope, cross-account isolation and minimal receipt. No real account deletion in a rehearsal. SQL rollback and isolated concurrency tests passed; authenticated REST and billing rehearsal remain open.
 
 ## Founder-approved manual closure procedure — 30 November 2026
 Founder approves manual handling for the initial MVP, not automated closure. The existing 30-calendar-day maximum for active roster erasure following verified company closure remains the policy objective. Operational acceptance is pending.
@@ -54,3 +54,7 @@ Founder approves manual handling for the initial MVP, not automated closure. The
 7. Rehearse using synthetic accounts in staging: unauthorized request rejected, correct scope, access cutoff including existing session, export, deletion, repeat request, unrelated account preservation and billing evidence retention. No production deletion authorized by this approval.
 
 Release blocker: supported access cutoff and scoped closure rehearsal are not yet verified; multi-owner organization closure remains unsupported. Do not publish the 30-day guarantee until the procedure is operationally validated and legally reviewed.
+
+## Current operational schedule proposal — 30 November 2026
+Weekly: review open privacy cases and deadlines. Monthly: review resolved leads, delete obsolete rate-limit windows older than seven days only after validating the table and dependencies, review access and supplier retention evidence. Retain billing records according to applicable accounting/tax obligations; where PIPEDA applies retain breach records for at least 24 months from determination. Do not apply an invented uniform expiry to all data. Backup expiry remains supplier-specific. The founder must adopt the schedule and maintain a restricted tracker; no cleanup job has been enabled.
+Production operator function public.operator_close_roster(uuid) is installed and restricted; see GATE5_CLOSURE_ACCEPTANCE.md. No actual account closure has been executed. Existing auth sessions and in-flight external calls require separate handling.
