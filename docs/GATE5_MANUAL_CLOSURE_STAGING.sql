@@ -15,3 +15,16 @@ create policy closure_roster_block on public.employee_rosters as restrictive for
 using (not exists (select 1 from public.manual_account_closures c where c.user_id=(select auth.uid())))
 with check (not exists (select 1 from public.manual_account_closures c where c.user_id=(select auth.uid())));
 commit;
+
+-- Applied separately in staging; active and closed caller assertions passed with rollback.
+begin;
+do $patch$
+declare d text;
+begin
+select pg_get_functiondef('public.consume_ai_daily_quota()'::regprocedure) into d;
+if position('if caller is null then return false; end if;' in d)=0 then raise exception 'Unexpected function'; end if;
+if position('public.manual_account_closures' in d)=0 then
+execute replace(d,'if caller is null then return false; end if;','if caller is null then return false; end if; if exists (select 1 from public.manual_account_closures where user_id=caller) then return false; end if;');
+end if;
+end $patch$;
+commit;
