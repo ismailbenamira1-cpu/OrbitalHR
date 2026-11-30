@@ -1,7 +1,7 @@
 // Production catalogue only. Importing this module does not enable live checkout.
 export const LIVE_BILLING_PRICES = Object.freeze({
  founding: Object.freeze({id:'price_1UhPpII6CEY1gGa7UjKEyfie',productId:'prod_VirYjFh6ehFhDi',amount:9900}),
- standard: Object.freeze({id:'price_1UhPqOI6CEY1gGa7SUbx7Ga',productId:'prod_VirZTj2aVbG5BY',amount:14900})
+ standard: Object.freeze({id:'price_1UhPqOI6CEY1gGa7SUbx7Gap',productId:'prod_VirZTj2aVbG5BY',amount:14900})
 });
 export async function verifyLiveBillingPrice(plan,key,fetcher=fetch){
  const expected=Object.hasOwn(LIVE_BILLING_PRICES,plan)?LIVE_BILLING_PRICES[plan]:null;
