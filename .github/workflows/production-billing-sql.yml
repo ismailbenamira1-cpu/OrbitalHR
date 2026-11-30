@@ -91,3 +91,14 @@ jobs:
             if exists(select 1 from public.billing_accounts where user_id=md5('duplicate-owner')::uuid) then raise exception 'Partial onboarding'; end if;
           end $$;
           SQL
+      - name: Validate separate entitlement activation
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/GATE5_PRODUCTION_ENTITLEMENT_ACTIVATION_DRAFT.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if has_function_privilege('anon','public.has_billing_entitlement()','EXECUTE') then raise exception 'Anonymous entitlement RPC'; end if;
+            if not has_function_privilege('authenticated','public.has_billing_entitlement()','EXECUTE') then raise exception 'Missing entitlement RPC grant'; end if;
+            if (select count(*) from pg_policies where schemaname='public' and tablename='employee_rosters' and policyname in ('billing_roster_insert','billing_roster_update') and permissive='RESTRICTIVE')<>2 then raise exception 'Missing restrictive policies'; end if;
+          end $$;
+          SQL
