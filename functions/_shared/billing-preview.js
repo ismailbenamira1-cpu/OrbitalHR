@@ -36,3 +36,13 @@ export async function handleTrial(request, env, fetcher = fetch) {
     return apiReply(await activateTrial(config,id,fetcher));
   } catch { return apiReply({error:'Billing temporarily unavailable'},503); }
 }
+
+// Production is opt-in and must never use the staging database.
+export function productionBillingConfig(env,request) {
+ const origin='https://orbitalhr.pages.dev';
+ if(env.BILLING_LIVE_ENABLED!=='true'||new URL(request.url).origin!==origin||!verifySameOrigin(request))return null;
+ const url=env.BILLING_PRODUCTION_SUPABASE_URL;
+ if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url||'')||url==='https://clijflnmtyqjexocbjqq.supabase.co'||env.SUPABASE_URL!==url||env.VITE_SUPABASE_URL!==url)return null;
+ if(!env.BILLING_PRODUCTION_ANON_KEY||!env.BILLING_PRODUCTION_SERVICE_ROLE_KEY)return null;
+ return {url,anon:env.BILLING_PRODUCTION_ANON_KEY,service:env.BILLING_PRODUCTION_SERVICE_ROLE_KEY};
+}
