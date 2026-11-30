@@ -26,6 +26,16 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
    const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
    return apiReply({release:{approved:true,id:r.release_id,termsSha:r.terms_sha256,privacySha:r.privacy_sha256,termsUrl:root+'terms.html',privacyUrl:root+'privacy.html'}});
   }
+  if(b.action==='onboarding'){
+   const checks=await Promise.all(['has_current_legal_acceptance','has_current_dpa_execution'].map(async name=>{
+    const res=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
+    if(!res.ok)throw Error('Onboarding verification unavailable');
+    const value=await res.json();
+    if(typeof value!=='boolean')throw Error('Invalid onboarding response');
+    return value;
+   }));
+   return apiReply({legalAccepted:checks[0],dpaExecuted:checks[1],legalReady:checks.every(v=>v===true)});
+  }
   let name,args;
   if(b.action==='status'){
    name='has_current_legal_acceptance';args={p_user:user};
