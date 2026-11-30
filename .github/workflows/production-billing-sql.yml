@@ -1,0 +1,104 @@
+name: Production billing SQL validation
+on:
+  push:
+    branches: [gate5/billing-foundation]
+  workflow_dispatch:
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: local_test_only
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create disposable Supabase-compatible baseline
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create role service_role bypassrls;
+          create schema auth;
+          create table auth.users(id uuid primary key, email_confirmed_at timestamptz);
+          create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+          create table public.employee_rosters(id uuid primary key, user_id uuid references auth.users(id));
+          alter table public.employee_rosters enable row level security;
+          SQL
+      - name: Execute production draft
+        run: psql -v ON_ERROR_STOP=1 -f docs/GATE5_PRODUCTION_BILLING_CONSOLIDATED_DRAFT.sql
+      - name: Assert isolation and deferred enforcement
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if has_table_privilege('authenticated','public.organization_billing_owners','INSERT') then raise exception 'Unsafe owner grant'; end if;
+            if has_function_privilege('authenticated','public.allocate_billing_plan(uuid)','EXECUTE') then raise exception 'Unsafe allocation grant'; end if;
+            if exists(select 1 from pg_policies where tablename='employee_rosters' and policyname like 'billing_%') then raise exception 'Premature enforcement'; end if;
+            if public.is_verified_billing_owner(gen_random_uuid()) then raise exception 'Unknown owner accepted'; end if;
+          end $$;
+          SQL
+      - name: Exercise verified company allocation
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users(id) select md5(n::text)::uuid from generate_series(1,12) n;
+          insert into public.billing_accounts(user_id) select id from auth.users;
+          insert into public.organizations(id,display_name) select md5(('org'||n)::text)::uuid,'Test company '||n from generate_series(1,11) n;
+          insert into public.organization_memberships(organization_id,user_id,role)
+          select md5(('org'||n)::text)::uuid,md5(n::text)::uuid,'owner' from generate_series(1,11) n;
+          insert into public.organization_billing_owners(organization_id,user_id)
+          select organization_id,user_id from public.organization_memberships;
+          do $$
+          declare n integer; p text;
+          begin
+            for n in 1..10 loop
+              p:=public.allocate_billing_plan(md5(n::text)::uuid);
+              if p is distinct from 'founding' then raise exception 'Expected founding'; end if;
+            end loop;
+            if public.allocate_billing_plan(md5('11')::uuid) is distinct from 'waitlist' then raise exception 'Expected waitlist'; end if;
+            update public.founding_reservations set state='paid';
+            if public.allocate_billing_plan(md5('11')::uuid) is distinct from 'standard' then raise exception 'Expected standard'; end if;
+            begin
+              perform public.allocate_billing_plan(md5('12')::uuid);
+              raise exception 'Unverified user accepted';
+            exception when raise_exception then
+              if sqlerrm <> 'Verified company billing owner required' then raise; end if;
+            end;
+          end $$;
+          SQL
+      - name: Execute onboarding migration and verify duplicate protection
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/GATE5_PRODUCTION_ONBOARDING_DRAFT.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users(id,email_confirmed_at) values (md5('new-owner')::uuid,now()),(md5('duplicate-owner')::uuid,now());
+          select public.onboard_verified_company(md5('new-owner')::uuid,'Verified test company','ca:on:test-company');
+          do $$
+          begin
+            if not public.is_verified_billing_owner(md5('new-owner')::uuid) then raise exception 'Owner not verified'; end if;
+            if has_function_privilege('authenticated','public.onboard_verified_company(uuid,text,text)','EXECUTE') then raise exception 'Unsafe onboarding grant'; end if;
+            begin
+              perform public.onboard_verified_company(md5('duplicate-owner')::uuid,'Duplicate company','ca:on:test-company');
+              raise exception 'Duplicate accepted';
+            exception when unique_violation then null;
+            end;
+            if exists(select 1 from public.billing_accounts where user_id=md5('duplicate-owner')::uuid) then raise exception 'Partial onboarding'; end if;
+          end $$;
+          SQL
+      - name: Validate separate entitlement activation
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/GATE5_PRODUCTION_ENTITLEMENT_ACTIVATION_DRAFT.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if has_function_privilege('anon','public.has_billing_entitlement()','EXECUTE') then raise exception 'Anonymous entitlement RPC'; end if;
+            if not has_function_privilege('authenticated','public.has_billing_entitlement()','EXECUTE') then raise exception 'Missing entitlement RPC grant'; end if;
+            if (select count(*) from pg_policies where schemaname='public' and tablename='employee_rosters' and policyname in ('billing_roster_insert','billing_roster_update') and permissive='RESTRICTIVE')<>2 then raise exception 'Missing restrictive policies'; end if;
+          end $$;
+          SQL
