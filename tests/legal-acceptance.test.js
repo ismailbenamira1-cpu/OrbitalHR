@@ -3,17 +3,22 @@ import assert from 'node:assert/strict';
 import {handleLegalAcceptance} from '../functions/_shared/legal-acceptance-handler.js';
 const origin='https://gate5-billing-foundation.orbitalhr.pages.dev';
 const url='https://clijflnmtyqjexocbjqq.supabase.co';
-const env={BILLING_PREVIEW_ENABLED:'true',BILLING_PREVIEW_ORIGIN:origin,BILLING_STAGING_SUPABASE_URL:url,SUPABASE_URL:url,VITE_SUPABASE_URL:url,BILLING_STAGING_ANON_KEY:'anon',BILLING_STAGING_SERVICE_ROLE_KEY:'service',LEGAL_ACCEPTANCE_TEST_ENABLED:'true'};
+const baseEnv={BILLING_PREVIEW_ENABLED:'true',BILLING_PREVIEW_ORIGIN:origin,BILLING_STAGING_SUPABASE_URL:url,SUPABASE_URL:url,VITE_SUPABASE_URL:url,BILLING_STAGING_ANON_KEY:'anon',BILLING_STAGING_SERVICE_ROLE_KEY:'service',LEGAL_ACCEPTANCE_TEST_ENABLED:'true'};
 const user='00000000-0000-4000-8000-000000000051';
 const req=(body,base=origin,token='Bearer test')=>new Request(base+'/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status});
-const valid={action:'accept',release:'synthetic-only',termsSha:'a'.repeat(64),privacySha:'b'.repeat(64),termsAccepted:true,privacyAcknowledged:true};
+const terms='<html>Synthetic terms</html>',privacy='<html>Synthetic privacy</html>';
+const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+const termsSha=await sha(terms),privacySha=await sha(privacy);
+const env={...baseEnv,LEGAL_PUBLISHED_SNAPSHOT_JSON:JSON.stringify({id:'synthetic-only',termsSha,privacySha}),ASSETS:{fetch:async req=>new Response(req.url.endsWith('/terms.html')?terms:privacy,{headers:{'Content-Type':'text/html'}})}};
+const valid={action:'accept',release:'synthetic-only',termsSha,privacySha,termsAccepted:true,privacyAcknowledged:true};
 function mock({closed=false,result=true,fail=false}={}){
  const calls=[];
  const fetcher=async (url,options)=>{
  calls.push({url,options});
  if(url.endsWith('/auth/v1/user'))return json({id:user,aud:'authenticated',email_confirmed_at:'2026-01-01'});
  if(url.includes('/manual_account_closures?'))return json(closed?[{user_id:user}]:[]);
+ if(url.includes('/legal_releases?'))return json([{release_id:'synthetic-only',terms_sha256:termsSha,privacy_sha256:privacySha,effective_at:'2026-01-01T00:00:00Z'}]);
  if(url.includes('/rpc/'))return json(result,fail?500:200);
  throw Error('Unexpected request');
  };
@@ -45,7 +50,7 @@ test('acceptance uses authenticated identity rather than client identity',async(
  const r=await handleLegalAcceptance(req({...valid,p_user:'forged'}),env,m.fetcher);
  assert.equal(r.status,200);
  assert.deepEqual(await r.json(),{accepted:true});
- assert.equal(JSON.parse(m.calls[2].options.body).p_user,user);
+ assert.equal(JSON.parse(m.calls[3].options.body).p_user,user);
 });
 test('rejected release and database failure fail closed',async()=>{
  for(const [options,status] of [[{result:false},409],[{fail:true},503],[{result:{}},503]]){
@@ -74,4 +79,25 @@ test('onboarding fails closed when DPA lookup fails',async()=>{
  const m=mock();
  const fetcher=async(url,opts)=>url.endsWith('/has_current_dpa_execution')?json({},503):m.fetcher(url,opts);
  assert.equal((await handleLegalAcceptance(req({action:'onboarding'}),env,fetcher)).status,503);
+});
+
+test('approved release returns verified document metadata',async()=>{
+ const m=mock();
+ const r=await handleLegalAcceptance(req({action:'release'}),env,m.fetcher);
+ assert.equal(r.status,200);
+ assert.equal((await r.json()).release.termsSha,termsSha);
+});
+test('altered or missing documents prevent acceptance before RPC',async()=>{
+ for(const asset of [()=>new Response('altered',{headers:{'Content-Type':'text/html'}}),()=>new Response('',{status:404})]){
+ const m=mock();
+ const r=await handleLegalAcceptance(req(valid),{...env,ASSETS:{fetch:asset}},m.fetcher);
+ assert.equal(r.status,503);
+ assert.equal(m.calls.some(c=>c.url.includes('/rpc/')),false);
+ }
+});
+test('missing published manifest prevents acceptance',async()=>{
+ const m=mock();
+ const r=await handleLegalAcceptance(req(valid),{...env,LEGAL_PUBLISHED_SNAPSHOT_JSON:''},m.fetcher);
+ assert.equal(r.status,409);
+ assert.equal(m.calls.some(c=>c.url.includes('/rpc/')),false);
 });
