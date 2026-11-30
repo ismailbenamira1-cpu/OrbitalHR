@@ -27,7 +27,7 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
- if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='founding-12-standard-v1') return apiReply({error:'Offer acceptance required'},400);
+ if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='commercial-screening-v2') return apiReply({error:'Offer acceptance required'},400);
  // Commercial branch: never fall back to unbound legacy checkout.
  // The transactional RPC must be deployed and verified in staging first.
  if(env.LEGAL_ACCEPTANCE_TEST_ENABLED!=='true'||env.COMMERCIAL_CHECKOUT_BINDING_TEST_ENABLED!=='true')return apiReply({error:'Commercial checkout binding verification pending'},503);
