@@ -11,6 +11,21 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(parsed.error)return parsed.error;
   const b=parsed.body;
   if(!b||typeof b!=='object'||Array.isArray(b))return apiReply({error:'Invalid request'},400);
+  if(b.action==='release'){
+   const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
+   if(!res.ok)throw Error('Release lookup unavailable');
+   const rows=await res.json();
+   if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid release response');
+   if(rows.length===0)return apiReply({release:null});
+   const r=rows[0];
+   if(!r||!Number.isFinite(Date.parse(r.effective_at)))throw Error('Invalid effective date');
+   if(Date.parse(r.effective_at)>Date.now())return apiReply({release:null});
+   // No draft or arbitrary URL fallback. Published snapshot manifest must match database.
+   const manifest=JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
+   if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))return apiReply({release:null});
+   const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
+   return apiReply({release:{approved:true,id:r.release_id,termsSha:r.terms_sha256,privacySha:r.privacy_sha256,termsUrl:root+'terms.html',privacyUrl:root+'privacy.html'}});
+  }
   let name,args;
   if(b.action==='status'){
    name='has_current_legal_acceptance';args={p_user:user};
