@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react';
+import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 const live=import.meta.env.VITE_BILLING_LIVE_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://icqxruzjlnykxvpgzoyh.supabase.co'&&window.location.origin==='https://orbitalhr.pages.dev';
 const enabled=live||import.meta.env.VITE_BILLING_PREVIEW_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://clijflnmtyqjexocbjqq.supabase.co';
 export default function BillingPanel({session}){
@@ -33,6 +34,7 @@ function BillingAccount({session}){
  <p className="text-xs font-semibold uppercase text-indigo-700">{live?'Billing':'Billing · Test preview'}</p>
  <h2 className="mt-1 text-lg font-bold text-slate-900">{!account?'Subscription':account.entitlement==='trial'?'Free trial — '+days+' days remaining':account.entitlement==='paid'?'Active subscription':'Subscription inactive'}</h2>
  <p className="mt-2 text-sm text-slate-600">10-day free trial. No card required or automatic conversion. Monthly subscription in CAD; cancel before renewal.</p>
+ {!live&&<LegalAcceptancePanel key={token} accessToken={token}/>}
  {account?.subscription_status==='none'&&<button disabled={busy} onClick={()=>action('offer')} className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">View subscription offer</button>}
  {offer?.plan==='waitlist'&&<p className="mt-3 text-sm">Founding offers are temporarily reserved. Please check again later.</p>}
  {['founding','standard'].includes(offer?.plan)&&<div className="mt-3 space-y-3 rounded-lg border p-4">
