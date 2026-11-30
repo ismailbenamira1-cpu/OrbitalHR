@@ -31,3 +31,6 @@
 - Backup and post-restore deletion treatment: [VERIFY].
 
 **Owner review required before adopting this as the operating procedure.**
+
+## Founder confirmation — 30 November 2026
+Founder confirms designated privacy mailbox is regularly monitored and protected by two-factor authentication. This is founder-reported evidence, not an independent account audit. Request and incident rehearsal, restricted tracker and backup contact remain pending.
