@@ -27,6 +27,7 @@ Service Provider shall limit data access to authorized personnel and processors 
 The service may process reduced employee-screening data through a configured external AI provider. OrbitalHR's code substitutes roster names with aliases and omits database identifiers from structured prompts; this **does not guarantee anonymity**, especially where free-text contains identifiers. Customer must be informed at point of use and be able to understand what is sent.
 
 **Initial known supplier categories (subject to vendor review):**
+- Stripe — hosted billing and subscription administration; processing roles and terms to be verified
 - Supabase — authentication/database
 - Cloudflare — hosting/edge verification/security
 - Google Gemini — AI inference, when selected by configuration
@@ -44,13 +45,13 @@ Service Provider shall provide reasonable assistance with data access, correctio
 Service Provider shall investigate, contain and notify Customer of confirmed or reasonably suspected incidents affecting Customer Personal Data without undue delay and within the contractual period [TO AGREE], with sufficient information for Customer to assess legal notifications. Parties will cooperate on regulator/individual notifications as required. **Provisional privacy/incident contact:** ismailbenamira1@gmail.com. Define incident escalation, on-call coverage and contractual notice timelines before signing.
 
 ## 8. Deletion, return and retention
-Upon authorized termination or request, Service Provider shall return or delete Customer Personal Data, unless retention is required by law or subject to documented backup-cycle limitations. Define operational export formats, deletion milestones, backup treatment, verification process and costs [TO AGREE]. **Policy choice:** employee rosters are to be deleted from the active database no later than **30 calendar days after verified account closure**, but account-closure authorization, access cutoff, automated deletion and end-to-end verification are **not implemented yet**. This provision cannot be promised as an operating service today. Company-wide closure is also not implemented; existing rosters are per individual login.
+Upon authorized termination or request, Service Provider shall return or delete Customer Personal Data, unless retention is required by law or subject to documented backup-cycle limitations. Define operational export formats, deletion milestones, backup treatment, verification process and costs [TO AGREE]. **Policy choice:** active roster deletion within 30 calendar days of verified single-owner closure, or earlier where legally required. Operator-only scoped erasure and access restrictions are deployed; production SQL rollback and isolated concurrency tests passed. Authenticated REST and Stripe-session rehearsal remain outstanding. Backup, provider and financial retention are separate. No multi-user company-wide closure is offered.
 
 ## 9. Audit, evidence and changes
 Service Provider shall make reasonable evidence of controls and third-party compliance available subject to confidentiality and security safeguards. The scope, frequency, costs and mechanism for audits and remediation are [TO AGREE]. Notify material changes in processing and update the record of subprocessors.
 
 ## 10. Customer account structure and closure scope
-The MVP currently stores user-scoped rosters rather than shared organization-owned rosters. The proposed company-level closure and up-to-30-day active-data removal are **future design objectives**, not functionality presently offered. Customer execution requires a reviewed schedule identifying the actual operator, authorized customer administrator, the records covered and an implementable deletion/return mechanism. No company-wide closure representation should be made until it has been tested.
+The MVP currently stores user-scoped rosters rather than shared organization-owned rosters. Manual single-owner closure safeguards are deployed; final operational acceptance remains pending. Multi-user company-wide closure is not implemented. Customer execution requires a reviewed schedule identifying the actual operator, authorized customer administrator, the records covered and an implementable deletion/return mechanism. No company-wide closure representation should be made until it has been tested.
 
 ## 11. Limitation of use; product nature
 The service offers **screening and workflow alerts**, not binding immigration, tax, employment or social-security determinations. Customers must obtain qualified legal advice before relying on screening outcomes for consequential decisions. Commercial liability, indemnities, insurance and governing-law terms belong in the final services agreement and must be reviewed by counsel.
