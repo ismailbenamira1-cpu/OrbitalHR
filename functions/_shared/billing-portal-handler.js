@@ -18,6 +18,7 @@ export async function handleBillingPortal(request,env,fetcher=fetch){
  if(!c.ok)throw Error('Portal configuration unavailable');
  const p=await c.json(),f=p.features;
  if(p.id!==portal||p.livemode!==live||p.active!==true||f?.subscription_update?.enabled!==false||f?.subscription_cancel?.enabled!==true||f.subscription_cancel.mode!=='at_period_end'||f?.payment_method_update?.enabled!==true||f?.invoice_history?.enabled!==true||f?.customer_update?.enabled!==false)throw Error('Unsafe portal configuration');
+ if(live&&(f.subscription_cancel.proration_behavior!=='none'||f?.subscription_pause?.enabled!==false||p.login_page?.enabled!==false))throw Error('Unsafe production portal configuration');
  const form=new URLSearchParams({customer:a.stripe_customer_id,configuration:portal,return_url:(live?'https://orbitalhr.pages.dev':env.BILLING_PREVIEW_ORIGIN)+'/?billing=portal'});
  const res=await fetcher('https://api.stripe.com/v1/billing_portal/sessions',{method:'POST',headers:{...stripeHeaders,'Content-Type':'application/x-www-form-urlencoded'},body:form.toString(),signal:AbortSignal.timeout(10000)});
  if(!res.ok)throw Error('Portal unavailable');
