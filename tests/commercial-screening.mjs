@@ -27,5 +27,10 @@ quota=false;await run(overview,{query:'saved roster'},429);quota=true;
 const b=await run(brief,{employeeId:id,enableAI:true},200);assert.equal(b.mode,'structured-screening');assert.match(b.summary,/Synthetic Employee/);
 const o=await run(overview,{query:'saved roster',history:[{role:'user',content:'private fixture'}],enableAI:true},200);assert.equal(o.mode,'structured-screening');assert.match(o.answer,/Synthetic Employee/);
 await run(overview,{query:'What is tax?'},422);
+const {onRequest:diagnostic}=await import('../functions/api/ai-diagnostic.js');
+for(const method of ['GET','POST']) {
+ const response=await diagnostic({request:new Request('https://preview.example/api/ai-diagnostic?model=gemini-3.5-flash-lite',{method}),env});
+ assert.equal(response.status,410);
+}
 assert.equal(external,0);
 console.log('Commercial screening regression passed');
