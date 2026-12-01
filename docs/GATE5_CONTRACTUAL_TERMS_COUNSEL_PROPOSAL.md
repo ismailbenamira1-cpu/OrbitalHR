@@ -15,3 +15,5 @@ Customer retains its data; grants limited permission to process it solely to pro
 
 ## Decisions pending
 Founder approval of commercial risk allocation and confirmation of actual operating jurisdiction; counsel review of enforceability, privacy carve-outs, insurance and cross-border obligations. No publication, effective date, or real customer onboarding authorized.
+
+Founder approved for drafting only on 1 December 2026; jurisdiction and counsel review remain pending.
