@@ -1,0 +1,21 @@
+-- Rollback-tested. Security review required: public definer RPC, dedicated role and lock privileges. Not deployment-ready.
+begin;
+create role orbital_closure_writer nologin noinherit;
+grant orbital_closure_writer to postgres with set true, inherit false;
+grant usage on schema public to orbital_closure_writer;
+grant select on public.closure_checkout_tasks,public.manual_account_closures,public.founding_reservations,public.standard_checkout_attempts to orbital_closure_writer;
+grant update(status) on public.closure_checkout_tasks to orbital_closure_writer;
+grant update(state) on public.founding_reservations,public.standard_checkout_attempts to orbital_closure_writer;
+create policy closure_writer_read on public.closure_checkout_tasks for select to orbital_closure_writer using(true);
+create policy closure_writer_update on public.closure_checkout_tasks for update to orbital_closure_writer using(status='unresolved') with check(status in ('expired-unpaid','payment-review-required'));
+create policy closure_writer_read on public.manual_account_closures for select to orbital_closure_writer using(true);
+create policy closure_writer_read on public.founding_reservations for select to orbital_closure_writer using(true);
+create policy closure_writer_read on public.standard_checkout_attempts for select to orbital_closure_writer using(true);
+create policy closure_writer_lock on public.founding_reservations for update to orbital_closure_writer using(true) with check(false);
+create policy closure_writer_lock on public.standard_checkout_attempts for update to orbital_closure_writer using(true) with check(false);
+grant create on schema public to orbital_closure_writer;
+alter function public.record_closure_checkout_result(uuid,uuid,text,text,text,text) security definer;
+alter function public.record_closure_checkout_result(uuid,uuid,text,text,text,text) owner to orbital_closure_writer;
+revoke create on schema public from orbital_closure_writer;
+revoke update(status) on public.closure_checkout_tasks from service_role;
+commit;
