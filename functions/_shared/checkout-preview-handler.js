@@ -27,17 +27,20 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
- if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='founding-12-standard-v1') return apiReply({error:'Offer acceptance required'},400);
- // Opt-in rehearsal only; existing sandbox billing tests remain unaffected.
- if(!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true'){
+ const legalRehearsal=!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true';
+ const termsVersion=legalRehearsal?'commercial-screening-v2':'founding-12-standard-v1';
+ if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!==termsVersion) return apiReply({error:'Offer acceptance required'},400);
+ if(legalRehearsal){
   if(await rpc(config,'has_current_legal_acceptance',{p_user:user},fetcher)!==true)return apiReply({error:'Current legal acceptance required'},403);
   if(await rpc(config,'has_current_dpa_execution',{p_user:user},fetcher)!==true)return apiReply({error:'Executed DPA required'},403);
  }
- const a=await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
+ const a=legalRehearsal
+  ?await rpc(config,'prepare_legal_checkout',{p_user:user,p_plan:body.plan,p_terms:termsVersion},fetcher)
+  :await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
  if(a?.plan==='waitlist') return apiReply({error:'Founding offers temporarily reserved'},409);
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
  if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
- if(await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
+ if(!legalRehearsal&&await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
  if(a.stripe_session_id){
  if(a.checkout_origin!==origin) throw Error('Recovery origin mismatch');
  const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher,Date.now(),live);
