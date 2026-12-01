@@ -6,8 +6,9 @@ export default function LegalAcceptancePanel({accessToken}){
  const enabled=production||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'&&window.location.origin==='https://gate5-billing-foundation.orbitalhr.pages.dev';
  async function call(body,signal){
   const res=await fetch('/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(body),signal});
-  if(!res.ok)throw Error('Legal acceptance unavailable');
-  return res.json();
+  const data=await res.json();
+  if(!res.ok)throw Error(data.diagnostic||data.error||'Legal acceptance unavailable');
+  return data;
  }
  useEffect(()=>{
   setRelease(null);setAccepted(false);setError('');setBusy(false);
@@ -19,7 +20,7 @@ export default function LegalAcceptancePanel({accessToken}){
     if(!data.release)throw Error('No verified release');
     const status=await call({action:'status'},controller.signal);
     if(!controller.signal.aborted){setRelease(data.release);setAccepted(status.accepted===true);}
-   }catch{if(!controller.signal.aborted)setError('Legal documents temporarily unavailable.');}
+   }catch(e){if(!controller.signal.aborted)setError('Legal documents temporarily unavailable. '+e.message);}
   })();
   return ()=>controller.abort();
  },[enabled,accessToken]);
