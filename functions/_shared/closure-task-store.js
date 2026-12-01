@@ -1,9 +1,9 @@
 // Internal staging adapter; no browser import or public route.
 export function closureTaskStore(env,fetcher=fetch) {
  const url='https://clijflnmtyqjexocbjqq.supabase.co';
- if(env.BILLING_STAGING_SUPABASE_URL!==url||env.SUPABASE_URL!==url||env.CLOSURE_RECONCILIATION_TEST_ENABLED!=='true'||!env.BILLING_STAGING_SUPABASE_SERVICE_KEY)throw Error('Closure store unavailable');
+ if(env.BILLING_STAGING_SUPABASE_URL!==url||env.SUPABASE_URL!==url||env.CLOSURE_RECONCILIATION_TEST_ENABLED!=='true'||!env.BILLING_STAGING_SERVICE_ROLE_KEY)throw Error('Closure store unavailable');
  async function rpc(name,args){
- const r=await fetcher(url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.BILLING_STAGING_SUPABASE_SERVICE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
+ const r=await fetcher(url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.BILLING_STAGING_SERVICE_ROLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
  if(!r.ok)throw Error('Closure database unavailable');
  return await r.json();
  }
