@@ -12,7 +12,7 @@ export async function handleBillingWebhook(request,env) {
  const chunks=[];let size=0;
  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144){await reader.cancel();return apiReply({error:'Payload too large'},413);}chunks.push(value);}
  const raw=new Uint8Array(size);let offset=0;for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.byteLength;}
- const event=await verifyStripeEvent(raw,request.headers.get('stripe-signature'),live?env.STRIPE_LIVE_WEBHOOK_SECRET:env.STRIPE_WEBHOOK_SECRET);
+ const event=await verifyStripeEvent(raw,request.headers.get('stripe-signature'),live?env.STRIPE_LIVE_WEBHOOK_SECRET:env.STRIPE_WEBHOOK_SECRET,Date.now(),live);
  if(!event||event.livemode!==live)return apiReply({error:'Invalid signature'},400);
  if(lifecycleTypes.includes(event.type)) {
  if((live?env.BILLING_LIVE_LIFECYCLE_ENABLED:env.BILLING_LIFECYCLE_TEST_ENABLED)!=='true')return apiReply({error:'Lifecycle disabled'},503);
