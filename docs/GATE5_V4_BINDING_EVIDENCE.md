@@ -1,0 +1,2 @@
+# V4 binding evidence
+Both standard and founding synthetic accounts were prebound, closed, then initial binding replay rejected with Account closed. Exact late session binding succeeded and queue status remained unresolved. Separate baseline query confirmed migration_not_installed=true and remaining_fixtures=0. No Stripe requests; rollback only. Integrated concurrency and persistent staging deployment remain pending.
