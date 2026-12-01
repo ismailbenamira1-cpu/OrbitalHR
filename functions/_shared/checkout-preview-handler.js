@@ -10,6 +10,12 @@ async function rpc(config,name,args,fetcher) {
  const value=await r.json();
  return Array.isArray(value)?value[0]:value;
 }
+async function requireOpenAccount(config,user,fetcher) {
+ const r=await fetcher(config.url+'/rest/v1/manual_account_closures?select=user_id&user_id=eq.'+encodeURIComponent(user),{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
+ if(!r.ok)throw Error('Closure verification unavailable');
+ const rows=await r.json();
+ if(!Array.isArray(rows)||rows.length!==0)throw Error('Account closed or closure verification invalid');
+}
 export async function handleCheckout(request,env,fetcher=fetch) {
  try {
  const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
@@ -36,11 +42,14 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(!a||a.plan!==body.plan||a.state!=='reserved'||!a.attempt_id)return apiReply({error:'Checkout requires legal reconciliation'},409);
  if(a.stripe_session_id){
  if(a.checkout_origin!==origin) throw Error('Recovery origin mismatch');
+ await requireOpenAccount(config,user,fetcher);
  const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher,Date.now(),live);
  if(!resumed) return apiReply({error:'Existing checkout requires reconciliation'},409);
+ await requireOpenAccount(config,user,fetcher);
  return apiReply({url:resumed.url});
  }
  if(!Number.isFinite(Date.parse(a.created_at))||Date.now()-Date.parse(a.created_at)>=20*3600000) return apiReply({error:'Existing checkout requires reconciliation'},409);
+ await requireOpenAccount(config,user,fetcher);
  let customer=a.bound_customer_id;
  if(!customer){
  const form=new URLSearchParams({'metadata[orbital_user_id]':user});
@@ -54,9 +63,11 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const args={p_user:user,p_attempt:a.attempt_id,p_customer:customer,p_origin:origin};
  const bound=await rpc(config,name,args,fetcher);
  if(bound?.bound_customer_id!==customer||bound.checkout_origin!==args.p_origin||bound.stripe_session_id) throw Error('Binding mismatch');
+ await requireOpenAccount(config,user,fetcher);
  const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
+ await requireOpenAccount(config,user,fetcher);
  return apiReply({url:session.url});
  } catch {return apiReply({error:'Checkout temporarily unavailable; do not retry payment outside OrbitalHR'},503);}
 }
