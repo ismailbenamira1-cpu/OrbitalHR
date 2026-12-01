@@ -37,7 +37,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(typeof accepted!=='boolean')throw Error('Invalid legal response');
   if(b.action==='accept'&&!accepted)return apiReply({error:'Approved release or verified company required'},409);
   return apiReply({accepted});
- }catch{return apiReply({error:'Legal acceptance temporarily unavailable'},503);}
+ }catch(e){const allowed=['Closure verification unavailable','Invalid closure response','Release lookup unavailable','Published manifest mismatch','Invalid release response','Invalid effective date','Published assets unavailable','Published document unavailable','Document too large','Published document fingerprint mismatch','Legal database unavailable','Invalid legal response'];return apiReply({error:'Legal acceptance temporarily unavailable',diagnostic:allowed.includes(e?.message)?e.message:'Legal verification failed'},503);}
 }
 
 async function currentRelease(config,env,request,fetcher){
@@ -51,7 +51,7 @@ async function currentRelease(config,env,request,fetcher){
    if(Date.parse(r.effective_at)>Date.now())return null;
    // No draft or arbitrary URL fallback. Published snapshot manifest must match database.
    const manifest=JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
-   if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))return null;
+   if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))throw Error('Published manifest mismatch');
    const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
    for(const [file,expected] of [['terms.html',r.terms_sha256],['privacy.html',r.privacy_sha256]]){
     if(!env.ASSETS?.fetch)throw Error('Published assets unavailable');
