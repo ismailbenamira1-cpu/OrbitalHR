@@ -16,7 +16,7 @@ export default function LegalAcceptancePanel({accessToken}){
   (async()=>{
    try{
     const data=await call({action:'release'},controller.signal);
-    if(!data.release)return;
+    if(!data.release)throw Error('No verified release');
     const status=await call({action:'status'},controller.signal);
     if(!controller.signal.aborted){setRelease(data.release);setAccepted(status.accepted===true);}
    }catch{if(!controller.signal.aborted)setError('Legal documents temporarily unavailable.');}
@@ -30,5 +30,5 @@ export default function LegalAcceptancePanel({accessToken}){
   catch{setError('Acceptance could not be recorded. Refresh and try again.');}
   finally{setBusy(false);}
  }
- return <section>{error&&<p role="alert">{error}</p>}{release&&(accepted?<p role="status">Legal acceptance recorded.</p>:<LegalAcceptanceControls release={release} onAccept={accept} busy={busy}/>)}</section>;
+ return <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Legal documents</h2>{!release&&!error&&<p>Checking legal documents…</p>}{error&&<p role="alert">{error}</p>}{release&&(accepted?<p role="status">Legal acceptance recorded.</p>:<LegalAcceptanceControls release={release} onAccept={accept} busy={busy}/>)}</section>;
 }
