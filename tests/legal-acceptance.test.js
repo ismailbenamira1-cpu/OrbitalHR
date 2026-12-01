@@ -10,7 +10,7 @@ const json=(value,status=200)=>new Response(JSON.stringify(value),{status});
 const terms='<html>Synthetic terms</html>',privacy='<html>Synthetic privacy</html>';
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const termsSha=await sha(terms),privacySha=await sha(privacy);
-const env={...baseEnv,LEGAL_PUBLISHED_SNAPSHOT_JSON:JSON.stringify({id:'synthetic-only',termsSha,privacySha}),ASSETS:{fetch:async req=>new Response(req.url.endsWith('/terms.html')?terms:privacy,{headers:{'Content-Type':'text/html'}})}};
+const env={...baseEnv,LEGAL_PUBLISHED_SNAPSHOT_JSON:JSON.stringify({id:'synthetic-only',termsSha,privacySha}),ASSETS:{fetch:async req=>new Response(req.url.endsWith('/terms')?terms:req.url.endsWith('/privacy')?privacy:'unexpected path',{headers:{'Content-Type':'text/html'}})}};
 const valid={action:'accept',release:'synthetic-only',termsSha,privacySha,termsAccepted:true,privacyAcknowledged:true};
 function mock({closed=false,result=true,fail=false}={}){
  const calls=[];
