@@ -12,11 +12,11 @@ try {
   await page.getByText('Screening only — not legal advice',{exact:false}).waitFor();
   await page.getByText('7 Modeled Destinations · Rules Require Verification').waitFor();
   assert.equal(await page.getByText('Verified 2026 Global Tax & Visa Rules',{exact:false}).count(),0);
-  await page.getByRole('button',{name:'Add Employee',exact:true}).waitFor();
+  await page.getByRole('button',{name:/^Add Employee \(\d+\/50\)$/}).waitFor();
   await page.getByText('Screening assumptions matrix:',{exact:false}).click();
   await page.getByRole('button',{name:'Home: Canada',exact:true}).click();
   await page.getByText('Rolling travel history required',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Add Employee',exact:true}).click();
+  await page.getByRole('button',{name:/^Add Employee \(\d+\/50\)$/}).click();
   await page.getByText('Pre-launch evaluation: use fictional employee records only.',{exact:false}).waitFor();
   const form=page.locator('form').filter({has:page.getByPlaceholder('Employee full name')});
   await form.getByPlaceholder('Employee full name').fill('Regression Thailand');
@@ -44,7 +44,7 @@ try {
   await page.getByRole('button',{name:'Company Login'}).click();
   await page.getByText('Sign In to Save Your Roster').waitFor();
   await page.getByRole('button',{name:'Close',exact:true}).click();
-  await page.getByRole('button',{name:'Ask Copilot'}).click();
+  await page.getByRole('button',{name:'Roster screening'}).click();
   await page.getByText('Sign In to Save Your Roster').waitFor();
   await page.getByRole('button',{name:'Close',exact:true}).click();
   assert.deepEqual(errors,[]);
