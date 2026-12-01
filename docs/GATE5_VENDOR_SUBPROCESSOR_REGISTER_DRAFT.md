@@ -35,3 +35,11 @@
 
 ## Founder decision — 30 November 2026
 Founder confirms unpaid Gemini API tier and selects Option A: fictional-data demonstrations only for unpaid AI; defer paid upgrade until necessary. Before real employee AI processing, verify applicable paid-service terms and safeguards or implement effective server-side prevention of real-data transmission. Existing pseudonymization is not sufficient evidence of anonymity. No upgrade authorized.
+
+## 1 December 2026 — commercial candidate vendor review
+Public documents reviewed, not evidence of account-specific execution or contractual coverage.
+- Supabase: https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq ; primary processor described as Singapore entity, US affiliate and global support may process data. Staging Canada region and previously observed production EU region must not be conflated. https://supabase.com/kb/faqs/platform/free-plan-backups confirms no automatic Free plan backups; manual encrypted backup and restore rehearsal needed if Free plan confirmed. Account DPA and subprocessor list applicability pending.
+- Cloudflare: https://www.cloudflare.com/cloudflare-customer-dpa/ describes processor obligations where applicable. Account terms, Pages/Turnstile coverage, routing and retention pending.
+- Stripe: https://stripe.com/legal/dpa and https://stripe.com/legal/dta provide customer data processing and transfer terms. Confirm Canadian account agreement, roles, retention and service providers. Do not send employee roster to billing provider.
+- Gemini and Anthropic entries above are historical or conditional, not authorized commercial employee-data processors. Candidate excludes external generative AI; deployment verification remains required.
+No real employee onboarding until account-specific terms, processing locations, backup/restore and incident procedures are validated. No paid upgrade authorized.
