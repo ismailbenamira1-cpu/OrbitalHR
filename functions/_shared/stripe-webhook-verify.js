@@ -1,5 +1,5 @@
 // Verify exact bytes before parsing; no entitlement mutation here.
-export async function verifyStripeEvent(raw, header, secret, now = Date.now()) {
+export async function verifyStripeEvent(raw, header, secret, now = Date.now(), expectedLive = false) {
  if (!(raw instanceof Uint8Array) || raw.length > 262144 || !/^whsec_/.test(secret || '') || typeof header !== 'string' || header.length > 8192) throw Error('Invalid webhook');
  const fields = header.split(',').map(x=>x.trim().split('='));
  const timestamps = fields.filter(x=>x[0]==='t').map(x=>x[1]);
@@ -12,6 +12,6 @@ export async function verifyStripeEvent(raw, header, secret, now = Date.now()) {
  for(const sig of signatures) { const bytes=Uint8Array.from(sig.match(/../g),x=>parseInt(x,16)); if(await crypto.subtle.verify('HMAC',key,bytes,data)) valid=true; }
  if(!valid) throw Error('Invalid signature');
  const event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
- if(event.livemode!==false || !/^evt_[A-Za-z0-9]+$/.test(event.id||'') || typeof event.type!=='string') throw Error('Not a test event');
+ if(typeof expectedLive!=='boolean' || event.livemode!==expectedLive || !/^evt_[A-Za-z0-9]+$/.test(event.id||'') || typeof event.type!=='string') throw Error('Unexpected event mode');
  return event;
 }
