@@ -1,2 +1,3 @@
-import {handleCheckout} from '../../_shared/checkout-preview-handler.js';
-export const onRequestPost=({request,env})=>handleCheckout(request,env);
+import {apiReply} from '../../_shared/security.js';
+// Retired billing preview: never initiate or resume checkout.
+export const onRequestPost=()=>apiReply({error:'Legacy checkout retired'},503);
