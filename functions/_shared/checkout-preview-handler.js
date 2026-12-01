@@ -1,3 +1,5 @@
+import {processClosureTask} from './closure-task-processor.js';
+import {closureTaskStore} from './closure-task-store.js';
 import {apiReply} from './security.js';
 import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
 import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-checkout.js';
@@ -67,7 +69,12 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
- await requireOpenAccount(config,user,fetcher);
+ try { await requireOpenAccount(config,user,fetcher); }
+ catch (error) {
+  // Persisted session is recoverable through the closure queue; never return its URL.
+  try { await processClosureTask(a.attempt_id,env,closureTaskStore(env,fetcher),fetcher); } catch { /* unresolved task retained for operator review */ }
+  throw error;
+ }
  return apiReply({url:session.url});
  } catch {return apiReply({error:'Checkout temporarily unavailable; do not retry payment outside OrbitalHR'},503);}
 }
