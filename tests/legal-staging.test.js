@@ -18,9 +18,14 @@ test('Legal draft pages are not imported by the public site entrypoints',()=>{
   assert.match(component,/if\(!LEGAL_APPROVED\)/);
   assert.match(component,/if\(!LEGAL_APPROVED\) return null/);
 });
-test('Current MVP footer offers contact rather than links to unpublished legal pages',()=>{
+test('Current MVP footer links published evaluation legal information and retains contact',()=>{
   const app=read('../src/App.jsx');
-  assert.match(app,/Privacy Policy and Terms of Service: in preparation/);
+  assert.match(app,/href="\/legal\.html"/);
+  const page=readFileSync(new URL('../public/legal.html',import.meta.url),'utf8');
+  assert.match(page,/Privacy Policy/);
+  assert.match(page,/Terms of Service/);
+  assert.match(page,/not executed|not an executed DPA/i);
+  assert.match(page,/fictional employee records only/i);
   assert.match(app,/mailto:ismailbenamira1@gmail.com/);
   assert.doesNotMatch(app,/href=["']\/(?:privacy|terms)["']/);
 });
