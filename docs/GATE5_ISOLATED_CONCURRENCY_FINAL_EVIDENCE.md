@@ -1,0 +1,2 @@
+# Isolated concurrency final evidence
+Founder reported PASS: concurrent closure rejected. Separate staging SQL calls committed a synthetic closure and verified subsequent checkout rejected with Account closed. Fixture rows then removed; counts both zero. Isolated schema cleanup requested. Equivalent trigger logic only, not real billing integration. Actual allocation paths and full application concurrency remain pending.
