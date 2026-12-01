@@ -98,7 +98,8 @@ test('altered or missing documents prevent acceptance before RPC',async()=>{
 test('missing published manifest prevents acceptance',async()=>{
  const m=mock();
  const r=await handleLegalAcceptance(req(valid),{...env,LEGAL_PUBLISHED_SNAPSHOT_JSON:''},m.fetcher);
- assert.equal(r.status,409);
+ assert.equal(r.status,503);
+ assert.equal((await r.json()).diagnostic,'Published manifest mismatch');
  assert.equal(m.calls.some(c=>c.url.includes('/rpc/')),false);
 });
 
