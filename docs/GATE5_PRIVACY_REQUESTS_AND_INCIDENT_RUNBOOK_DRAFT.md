@@ -34,3 +34,6 @@
 
 ## Founder confirmation — 30 November 2026
 Founder confirms designated privacy mailbox is regularly monitored and protected by two-factor authentication. This is founder-reported evidence, not an independent account audit. Request and incident rehearsal, restricted tracker and backup contact remain pending.
+
+## 1 December — approved draft alignment
+Acknowledge privacy requests within five business days; respond within applicable legal deadlines. Notify affected customer without undue delay, targeting initial notice within 48 hours of awareness of an incident affecting customer data; do not delay legally required earlier notice. Initial notice includes known scope, containment, contact and next update, with uncertainty identified. Use synthetic tabletop exercise, record timestamps and escalation outcomes privately. Founder mailbox and MFA confirmed previously; backup contact, tracker and drill remain unverified.
