@@ -1,10 +1,10 @@
-import {apiReply,readLimitedJson} from './security.js';
-import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
+import {apiReply,readLimitedJson,verifySameOrigin} from './security.js';
+import {previewConfig,authenticatePreview} from './billing-preview.js';
 
 export async function handleLegalAcceptance(request,env,fetcher=fetch){
  try{
   const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
-  const config=live?productionBillingConfig(env,request):previewConfig(env,request);
+  const config=live?legalProductionConfig(env,request):previewConfig(env,request);
   if(!config||(live?env.LEGAL_ACCEPTANCE_PRODUCTION_ENABLED!=='true':env.LEGAL_ACCEPTANCE_TEST_ENABLED!=='true'))return apiReply({error:'Legal acceptance unavailable'},503);
   const user=await authenticatePreview(request,config,fetcher);
   if(!user)return apiReply({error:'Verified sign-in required'},401);
@@ -55,7 +55,7 @@ async function currentRelease(config,env,request,fetcher){
    const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
    for(const [file,expected] of [['terms.html',r.terms_sha256],['privacy.html',r.privacy_sha256]]){
     if(!env.ASSETS?.fetch)throw Error('Published assets unavailable');
-    const asset=await env.ASSETS.fetch(new Request(new URL(root+file,request.url)));
+    const asset=await env.ASSETS.fetch(new Request(new URL(root+file.replace(/\.html$/,''),request.url)));
     if(!asset.ok||!asset.headers.get('content-type')?.includes('text/html'))throw Error('Published document unavailable');
     const bytes=await asset.arrayBuffer();
     if(bytes.byteLength>524288)throw Error('Document too large');
@@ -64,3 +64,9 @@ async function currentRelease(config,env,request,fetcher){
    }
    return {approved:true,id:r.release_id,termsSha:r.terms_sha256,privacySha:r.privacy_sha256,termsUrl:root+'terms.html',privacyUrl:root+'privacy.html'};
   }
+
+function legalProductionConfig(env,request){
+ const url='https://icqxruzjlnykxvpgzoyh.supabase.co';
+ if(!verifySameOrigin(request)||env.SUPABASE_URL!==url||env.VITE_SUPABASE_URL!==url||env.BILLING_PRODUCTION_SUPABASE_URL!==url||!env.BILLING_PRODUCTION_ANON_KEY||!env.BILLING_PRODUCTION_SERVICE_ROLE_KEY)return null;
+ return {url,anon:env.BILLING_PRODUCTION_ANON_KEY,service:env.BILLING_PRODUCTION_SERVICE_ROLE_KEY};
+}
