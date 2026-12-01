@@ -1,0 +1,4 @@
+# Backup rehearsal status — 1 December 2026
+BLOCKED: execution environment has no pg_dump, pg_restore, psql or postgres on PATH. No native backup or restore performed. Do not mark acceptance passed.
+
+No-cost next step: check founder Windows workstation for PostgreSQL client tools using Get-Command pg_dump,pg_restore,psql -ErrorAction SilentlyContinue. If unavailable, install supported free PostgreSQL tools only with founder approval. Use an isolated local PostgreSQL instance and synthetic fixtures; never restore into production or shared staging. Native Supabase recovery also requires compatible Auth/schema/roles/extensions and provider-specific backup coverage; a local synthetic restore is not proof of full managed-service recovery. Verify plan and supported export method before any real data backup. No credentials, dumps or personal data in GitHub or chat. No expenditure or production changes.
