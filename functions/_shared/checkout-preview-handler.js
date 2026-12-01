@@ -1,3 +1,4 @@
+import {reconcileClosedCheckout} from './closed-checkout-reconciliation.js';
 import {processClosureTask} from './closure-task-processor.js';
 import {closureTaskStore} from './closure-task-store.js';
 import {apiReply} from './security.js';
@@ -67,8 +68,15 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(bound?.bound_customer_id!==customer||bound.checkout_origin!==args.p_origin||bound.stripe_session_id) throw Error('Binding mismatch');
  await requireOpenAccount(config,user,fetcher);
  const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
- const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
- if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
+ try {
+  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
+  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
+ } catch (error) {
+  // Known remote session but uncertain database write: fail closed, never disclose URL.
+  // Expire only a session whose exact server-owned binding Stripe confirms.
+  try { await reconcileClosedCheckout({plan:a.plan,attemptId:a.attempt_id,userId:user,customerId:customer,sessionId:session.sessionId},key,fetcher); } catch { /* remote outcome unknown; operator reconciliation required */ }
+  throw error;
+ }
  try { await requireOpenAccount(config,user,fetcher); }
  catch (error) {
   // Persisted session is recoverable through the closure queue; never return its URL.
