@@ -47,7 +47,12 @@ test('Gate 6: visible user notices preserve limits and AI data handling disclosu
  assert.match(app,/Screening-only MVP:/);
  assert.match(app,/not findings of legal breach/);
  assert.match(app,/free text and travel details may still identify people/i);
- assert.match(app,/Privacy Policy and Terms of Service: in preparation/);
+ assert.match(app,/href="\/legal\.html"/);
+  const page=readFileSync(new URL('../public/legal.html',import.meta.url),'utf8');
+  assert.match(page,/Privacy Policy/);
+  assert.match(page,/Terms of Service/);
+  assert.match(page,/not executed|not an executed DPA/i);
+  assert.match(page,/fictional employee records only/i);
  assert.match(app,/mailto:ismailbenamira1@gmail.com/);
  assert.doesNotMatch(app,/href=["']\/(privacy|terms)["']/);
 });
