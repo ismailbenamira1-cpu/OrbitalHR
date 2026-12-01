@@ -53,13 +53,16 @@ The application, brand and original software remain the operator's or respective
 The operator may suspend access proportionately for credible security or material misuse. Customer termination procedures and effects on retained data must be documented and made operational before use. Closing an individual Supabase login must not be presented as multi-user company closure.
 
 ## 13. Disclaimers, limitation of liability and indemnity
-[A CANADIAN LAWYER MUST DRAFT OR REVIEW THE ENFORCEABLE WARRANTY DISCLAIMER, LIABILITY CAP, DAMAGES EXCLUSIONS, INDEMNITY ALLOCATION, CONSUMER/EMPLOYMENT RIGHTS EXCEPTIONS AND ANY INSURANCE REQUIREMENTS]. Nothing in this draft excludes liability that applicable law does not permit to be excluded.
+Proposed for counsel review: reasonable care in providing screening services; no guarantee of uninterrupted operation or completeness of corridor rules. Subject to mandatory law, mutual aggregate ordinary contractual liability capped at fees paid or payable in the preceding 12 months, with a CAD 1,000 minimum. Indirect and consequential losses excluded only to the extent lawful. Fraud and wilful misconduct are not excluded. Privacy, confidentiality, security, indemnity and insurance treatment require separate review; the ordinary cap is not presumed to apply.. Nothing in this draft excludes liability that applicable law does not permit to be excluded.
 
 ## 14. Governing law and dispute resolution
-[VERIFY ACTUAL PLACE OF BUSINESS, CUSTOMER GEOGRAPHIES, GOVERNING LAW, FORUM, NOTICE AND DISPUTE PROCESS]. The founder supplied an Ottawa correspondence address; it does not establish an Ontario place of business or registered company.
+Proposed Ontario and applicable federal Canadian law and Ontario courts, subject to mandatory jurisdiction rules and confirmation of actual operator establishment and customer locations. Good-faith written dispute escalation before litigation, without restricting urgent relief or statutory complaints.. The founder supplied an Ottawa correspondence address; it does not establish an Ontario place of business or registered company.
 
 ## 15. Updates and notices
 Material changes to accepted terms should be notified as applicable, and customers should have access to the current effective version. Notices and privacy requests may be sent to ismailbenamira1@gmail.com pending the establishment of a business-domain address.
 
 ---
 **Before publication:** identify current operator and location, complete commercial terms, finalize reasonable legal limitations, confirm vendor terms and security practices, establish meaningful acceptance and publication links, align with actual deletion capabilities, and obtain qualified legal review for real-customer use.
+
+## Founder decision — 1 December 2026
+Contractual proposal approved for drafting purposes only, subject to jurisdiction confirmation and qualified legal review. See GATE5_CONTRACTUAL_TERMS_COUNSEL_PROPOSAL.md. No effective date or publication authorized.
