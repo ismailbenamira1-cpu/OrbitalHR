@@ -1,10 +1,11 @@
 import {apiReply,readLimitedJson} from './security.js';
-import {previewConfig,authenticatePreview} from './billing-preview.js';
+import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
 
 export async function handleLegalAcceptance(request,env,fetcher=fetch){
  try{
-  const config=previewConfig(env,request);
-  if(!config||env.LEGAL_ACCEPTANCE_TEST_ENABLED!=='true'||new URL(request.url).origin==='https://orbitalhr.pages.dev')return apiReply({error:'Legal acceptance unavailable'},503);
+  const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
+  const config=live?productionBillingConfig(env,request):previewConfig(env,request);
+  if(!config||(live?env.LEGAL_ACCEPTANCE_PRODUCTION_ENABLED!=='true':env.LEGAL_ACCEPTANCE_TEST_ENABLED!=='true'))return apiReply({error:'Legal acceptance unavailable'},503);
   const user=await authenticatePreview(request,config,fetcher);
   if(!user)return apiReply({error:'Verified sign-in required'},401);
   const parsed=await readLimitedJson(request,2048);
