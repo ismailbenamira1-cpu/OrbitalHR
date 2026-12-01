@@ -1,4 +1,5 @@
 import BillingPanel from './BillingPanel.jsx';
+import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 import { evaluateEmployee } from './data/evaluateEmployee.js';
 import TurnstileWidget from './TurnstileWidget.jsx';
 import { reportingEmployee, buildComplianceCsv } from './data/reporting.js';
@@ -762,6 +763,7 @@ const generateAiBrief = async (employee) => {
 
       {/* Main Workspace */}
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+        {session?.access_token && window.location.origin==='https://orbitalhr.pages.dev' && <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>}
         <BillingPanel session={session} />
         {passwordPreview && session?.user?.email_confirmed_at && <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
           <button type="button" className="text-sm font-semibold text-indigo-700" onClick={()=>{setShowPasswordSetup(v=>!v);setAuthPassword('');setPasswordStatus('');}}>Set or change sign-in password</button>
