@@ -1,0 +1,2 @@
+# Commercial authentication — founder confirmation
+Founder reports successful sign-in with unpaid staging account at correct commercial preview address after Supabase redirect configuration correction. Evidence is founder-reported; deployment SHA, roster access, legal panel and checkout disablement not independently verified. Do not initiate checkout until old-origin sessions reconciled and staging legal fixture verified. No production change or expenditure.
