@@ -185,15 +185,12 @@ function MatrixPanel() {
 
 function CopilotPanel({ session, onSignIn }) {
   const [open, setOpen] = useState(false);
-  const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [diagnosing, setDiagnosing] = useState(false);
-  const [testingGeneration, setTestingGeneration] = useState(false);
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
       content:
-        'Hi, I’m OrbitalCopilot. Ask me about your roster: visa screening, employer PE, individual tax residency, social security, or payroll feasibility.',
+        'Generate a structured compliance overview of your saved roster. Free-form AI questions are unavailable in this release.',
     },
   ]);
   const endRef = useRef(null);
@@ -202,13 +199,11 @@ function CopilotPanel({ session, onSignIn }) {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, open]);
 
-  async function send(text) {
-    const q = (text ?? input).trim();
+  async function send() {
+    const q = 'Full saved roster compliance review';
     if (!q || busy) return;
     if (!session) { onSignIn(); return; }
-    const history = messages.slice(1).slice(-8).map((m) => ({ role: m.role, content: m.content }));
     setMessages((m) => [...m, { role: 'user', content: q }]);
-    setInput('');
     setBusy(true);
     try {
       const { data: refreshed, error: sessionError } = await supabase.auth.getSession();
@@ -216,7 +211,7 @@ function CopilotPanel({ session, onSignIn }) {
       const res = await fetch('/api/compliance-assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${refreshed.session.access_token}` },
-        body: JSON.stringify({ query: q, history }),
+        body: JSON.stringify({ query: q }),
       });
       const raw = await res.text();
       let data = null;
@@ -228,7 +223,7 @@ function CopilotPanel({ session, onSignIn }) {
           ? data.answer
           : data.error || 'Something went wrong.'
         : `Server replied ${res.status} (${res.headers.get('content-type') || 'no content type'}) instead of JSON: ${raw.slice(0, 120) || '(empty body)'}`;
-      setMessages((m) => [...m, { role: 'assistant', content: data?.success && data?.mode === 'offline-screening' ? `${data.notice}\n\n${answer}` : data?.success && data?.mode === 'structured-screening' ? `Structured screening overview (AI response was incomplete).\n\n${answer}` : answer }]);
+      setMessages((m) => [...m, { role: 'assistant', content: data?.success && data?.mode === 'offline-screening' ? `${data.notice}\n\n${answer}` : data?.success && data?.mode === 'structured-screening' ? `Structured screening overview (no external AI).\n\n${answer}` : answer }]);
     } catch (err) {
       setMessages((m) => [...m, { role: 'assistant', content: `Network problem: ${err.message}` }]);
     } finally {
@@ -236,47 +231,7 @@ function CopilotPanel({ session, onSignIn }) {
     }
   }
 
-  async function checkAiConnection() {
-    if (diagnosing || busy) return;
-    if(!session){onSignIn();return;}
-    setDiagnosing(true);
-    try {
-      const {data: refreshed,error: sessionError}=await supabase.auth.getSession();
-      if(sessionError || !refreshed.session?.access_token)throw new Error('Sign in again.');
-      const response=await fetch(alt ? '/api/ai-diagnostic?model=gemini-3.5-flash-lite' : '/api/ai-diagnostic',{
-        method:'GET',headers:{Authorization:`Bearer ${refreshed.session.access_token}`}
-      });
-      const result=await response.json();
-      const details=result.success
-        ? `Gemini model metadata reachable: ${result.model}; HTTP ${result.httpStatus}; ${result.elapsedMs} ms. This does not prove AI generation will succeed.`
-        : `Gemini diagnostic: stage=${result.stage || 'unknown'}, category=${result.category || result.error || 'unknown'}, HTTP=${result.httpStatus ?? response.status}, elapsed=${result.elapsedMs ?? 'unknown'} ms. Please share only this status text, not your API key.`;
-      setMessages(m=>[...m,{role:'assistant',content:details}]);
-    }catch(err) {
-      setMessages(m=>[...m,{role:'assistant',content:'AI connectivity test failed: '+err.message}]);
-    }finally{setDiagnosing(false);}
-  }
 
-  async function checkAiGeneration(alt = false) {
-    if (busy || diagnosing || testingGeneration) return;
-    if(!session){onSignIn();return;}
-    setTestingGeneration(true);
-    try{
-      const {data: refreshed,error: sessionError}=await supabase.auth.getSession();
-      if(sessionError || !refreshed.session?.access_token)throw new Error('Sign in again.');
-      const response=await fetch(alt ? '/api/ai-diagnostic?model=gemini-3.5-flash-lite' : '/api/ai-diagnostic',{
-        method:'POST',headers:{Authorization:`Bearer ${refreshed.session.access_token}`}
-      });
-      const result=await response.json();
-      const description=result.success
-        ? `Minimal Gemini generation succeeded: model=${result.model}, HTTP ${result.httpStatus}, elapsed=${result.elapsedMs} ms, outputChars=${result.outputChars}, finishReason=${result.finishReason}. No employee data was sent.`
-        : `Minimal Gemini generation failed: model=${result.model||'unknown'}, stage=${result.stage||'unknown'}, category=${result.category||result.error||'unknown'}, HTTP=${result.httpStatus??response.status}, elapsed=${result.elapsedMs??'unknown'} ms. No employee data was sent.`;
-      setMessages(m=>[...m,{role:'assistant',content:description}]);
-    }catch(err){
-      setMessages(m=>[...m,{role:'assistant',content:'Minimal Gemini generation diagnostic failed: '+err.message}]);
-    }finally{setTestingGeneration(false);}
-  }
-
-  const starters = ['Who is closest to a visa limit?', 'Who has the highest PE risk?', 'Who needs individual tax review?', 'Who is eligible for payroll feasibility review?'];
 
   if (!open) {
     return (
@@ -284,7 +239,7 @@ function CopilotPanel({ session, onSignIn }) {
         onClick={() => session ? setOpen(true) : onSignIn()}
         className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700"
       >
-        <MessageSquare className="h-4 w-4" /> Ask Copilot
+        <MessageSquare className="h-4 w-4" /> Roster screening
       </button>
     );
   }
@@ -292,7 +247,7 @@ function CopilotPanel({ session, onSignIn }) {
   return (
     <div className="fixed bottom-6 right-6 z-50 flex h-[min(42rem,calc(100vh-3rem))] w-[min(38rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
       <div className="flex items-center justify-between bg-indigo-600 px-4 py-3 text-white">
-        <span className="text-sm font-semibold">OrbitalCopilot</span>
+        <span className="text-sm font-semibold">Roster screening</span>
         <button onClick={() => setOpen(false)} aria-label="Close copilot">
           <X className="h-4 w-4" />
         </button>
@@ -310,54 +265,12 @@ function CopilotPanel({ session, onSignIn }) {
             </div>
           </div>
         ))}
-        {busy && <div className="text-xs text-slate-400">Thinking…</div>}
-        {messages.length === 1 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {starters.map((s) => (
-              <button
-                key={s}
-                onClick={() => send(s)}
-                className="rounded-full border border-indigo-200 px-3 py-1 text-xs text-indigo-700 hover:bg-indigo-50"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
+        {busy && <div className="text-xs text-slate-400">Generating screening…</div>}
         <div ref={endRef} />
       </div>
-      <div className="border-t border-slate-100 bg-slate-50 px-3 py-2">
-        <button type="button" onClick={checkAiConnection} disabled={diagnosing || busy} className="text-xs font-medium text-indigo-700 hover:underline disabled:opacity-50">
-          {diagnosing ? 'Checking Gemini connection…' : 'Test Gemini connection (no AI generation)'}
-        </button>
-        <button type="button" onClick={checkAiGeneration} disabled={testingGeneration || diagnosing || busy} className="ml-3 text-xs font-medium text-indigo-700 hover:underline disabled:opacity-50">
-          {testingGeneration ? 'Testing minimal Gemini generation…' : 'Test Gemini generation (one small AI request)'}
-        </button>
-        <button type="button" onClick={() => checkAiGeneration(true)} disabled={testingGeneration || diagnosing || busy} className="ml-3 text-xs font-medium text-indigo-700 hover:underline disabled:opacity-50">
-          {testingGeneration ? 'Testing Gemini…' : 'Test alternative: Gemini 3.5 Flash-Lite'}
-        </button>
-        <p className="mt-1 text-[10px] text-slate-500">Generation test uses a fixed one-word prompt, sends no employee data, and counts as one AI request.</p>
-      </div>
-      <div className="border-t border-slate-200 p-2">
-        <div className="flex gap-2">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && send()}
-            maxLength={1000}
-            placeholder="Ask about your roster…"
-            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <button
-            onClick={() => send()}
-            disabled={busy}
-            aria-label="Send"
-            className="rounded-lg bg-indigo-600 px-3 text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <Send className="h-4 w-4" />
-          </button>
-        </div>
-        <p className="mt-1 px-1 text-[10px] text-slate-400">Relevant roster screening fields and your question/history may be sent to an external AI provider. Stored names are replaced with aliases in structured prompts, but free text and travel details may still identify people. Do not enter unnecessary personal information. AI output is not legal advice.</p>
+      <div className="border-t border-slate-200 p-3">
+        <button type="button" onClick={send} disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Generate roster overview</button>
+        <p className="mt-2 text-xs text-slate-500">Reports use OrbitalHR screening rules, not external AI. Screening is not legal advice.</p>
       </div>
     </div>
   );
@@ -571,6 +484,7 @@ export default function App() {
   async function handleSaveEmployee(e) {
     e.preventDefault();
     if (!empForm.name.trim()) return;
+    if (!editingEmpId && employees.length >= 50) { alert('The roster limit is 50 employees. Edit or remove an existing record before adding another.'); return; }
     const visaFields = { visa_authorized_days: empForm.visaAuthorizedDays || null, visa_extension_status: empForm.visaExtensionStatus || 'Not approved', visa_extended_days: empForm.visaExtendedDays || null };
     if (visaFields.visa_extension_status === 'Approved' && (!visaFields.visa_extended_days || !['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion))) { alert('Enter the approved total stay for a supported extension route.'); return; }
     const visaCheck = evaluatePillars(empForm).visa;
@@ -643,7 +557,7 @@ const [loadingId, setLoadingId] = useState(null);
 
 const generateAiBrief = async (employee) => {
   if (!session) { setShowAuthModal(true); return; }
-  if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/.test(String(employee.id))) { alert('Save this employee to your signed-in roster before requesting an AI brief.'); return; }
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/.test(String(employee.id))) { alert('Save this employee to your signed-in roster before requesting a screening brief.'); return; }
   setLoadingId(employee.id);
   try {
     const { data: refreshed, error: sessionError } = await supabase.auth.getSession();
@@ -664,13 +578,13 @@ const generateAiBrief = async (employee) => {
     }
 
     if (data.success && (data.summary || data.brief)) {
-      setAiSummaries(prev => ({ ...prev, [employee.id]: data.mode === 'offline-screening' ? `${data.notice}\n\n${data.summary || data.brief}` : data.mode === 'structured-screening' ? `Structured screening brief (AI response was incomplete).\n\n${data.summary || data.brief}` : data.summary || data.brief }));
+      setAiSummaries(prev => ({ ...prev, [employee.id]: data.mode === 'offline-screening' ? `${data.notice}\n\n${data.summary || data.brief}` : data.mode === 'structured-screening' ? `Structured screening brief (no external AI).\n\n${data.summary || data.brief}` : data.summary || data.brief }));
     } else {
-      alert("AI Brief Error: " + (data.error || "No summary returned"));
+      alert("Screening Brief Error: " + (data.error || "No summary returned"));
     }
   } catch (err) {
     console.error('AI summary failed:', err);
-    alert('AI Brief Failed: ' + err.message);
+    alert('Screening Brief Failed: ' + err.message);
   } finally {
     setLoadingId(null);
   }
@@ -996,7 +910,7 @@ const generateAiBrief = async (employee) => {
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
             >
-              <Plus className="h-4 w-4" /> Add Employee
+              <Plus className="h-4 w-4" /> Add Employee ({employees.length}/50)
             </button>
           </div>
         </div>
@@ -1020,7 +934,7 @@ const generateAiBrief = async (employee) => {
               </button>
             </div>
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-              Pre-launch evaluation: use fictional employee records only. Real employee data requires the remaining privacy, contract, retention and provider reviews.
+              Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires the remaining privacy, contract, retention and provider reviews.
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <input
@@ -1160,7 +1074,7 @@ const generateAiBrief = async (employee) => {
                       <div className="flex flex-col items-end gap-2">
                         <div className="inline-flex items-center gap-2">
                           <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
-                            {loadingId === emp.id ? 'Analyzing...' : '✨ AI Brief'}
+                            {loadingId === emp.id ? 'Analyzing...' : 'Screening Brief'}
                           </button>
                           <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit">
                             <Edit3 className="h-4 w-4" />
@@ -1172,7 +1086,7 @@ const generateAiBrief = async (employee) => {
 
                         {aiSummaries[emp.id] && (
                           <div className="w-[min(38rem,calc(100vw-3rem))] max-h-[34rem] overflow-auto text-left p-4 bg-indigo-50/95 border border-indigo-200 rounded-lg text-sm leading-relaxed text-slate-700 whitespace-pre-wrap break-words shadow-lg">
-                            <strong className="text-indigo-900 block mb-2 font-semibold">Employee Screening Brief (AI-assisted):</strong>
+                            <strong className="text-indigo-900 block mb-2 font-semibold">Employee Screening Brief:</strong>
                             <p>{aiSummaries[emp.id]}</p>
                           </div>
                         )}
@@ -1316,7 +1230,7 @@ const generateAiBrief = async (employee) => {
         <footer className="rounded-xl border border-slate-200 bg-slate-100/80 px-5 py-4 text-xs text-slate-500">
           <strong>Screening-only MVP:</strong> OrbitalHR produces internal policy alerts for triage, not findings of legal breach, residence, employer PE, social-security liability or visa/work authorization. Underlying assumptions are incomplete and jurisdiction-specific verification is required. The model's ESCALATE label is an operational intervention trigger, not confirmation of a legal violation. Do not rely on these outputs to decide travel, payroll or tax filings without qualified professional review.
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 pt-3">
-            <span>Privacy Policy and Terms of Service: in preparation</span>
+            <a className="font-medium text-indigo-700 underline hover:text-indigo-900" href="/legal.html">Privacy notice, proposed Terms of Service and DPA</a>
             <a className="font-medium text-indigo-700 underline hover:text-indigo-900" href="mailto:ismailbenamira1@gmail.com">Privacy inquiries: ismailbenamira1@gmail.com</a>
           </div>
         </footer>

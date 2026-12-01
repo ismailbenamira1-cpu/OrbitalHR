@@ -1,0 +1,2 @@
+# Backup rehearsal deferral — 1 December 2026
+Founder explicitly approved deferring restoration rehearsal to proceed with commercial authentication and Stripe sandbox verification at no additional expenditure. Backup verification remains a release blocker, not waived. Keep production unchanged and checkout disabled until correct preview, legal test fixture and old-session reconciliation are verified.

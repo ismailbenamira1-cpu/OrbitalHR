@@ -1,0 +1,2 @@
+# V3 isolated concurrency evidence
+Founder ran independent SQL tabs; contender reported Success. No rows returned. Both exception assertions therefore completed without an uncaught error. Independent staging query confirmed roster_count=50, excess_rows=0, release_rows=0. Isolated schema removed and absence verified. This tests adapted roster and release triggers with synthetic data and separate lock namespaces, not integrated application concurrency or authenticated RLS behavior. No production changes.

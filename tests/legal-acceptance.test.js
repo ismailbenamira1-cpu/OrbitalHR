@@ -103,20 +103,35 @@ test('missing published manifest prevents acceptance',async()=>{
 });
 
 import {handleCheckout} from '../functions/_shared/checkout-preview-handler.js';
-test('checkout legal gate rejects missing or unavailable evidence before allocation',async()=>{
- for(const [legal,dpa,status] of [[false,true,403],[true,false,403],[null,true,503],[true,null,503]]){
-  const m=mock();
-  const calls=[];
-  const fetcher=async(url,opts)=>{
-   calls.push(url);
-   if(url.endsWith('/has_current_legal_acceptance'))return json(legal,legal===null?503:200);
-   if(url.endsWith('/has_current_dpa_execution'))return json(dpa,dpa===null?503:200);
-   return m.fetcher(url,opts);
-  };
-  const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({plan:'founding',accepted:true,termsVersion:'founding-12-standard-v1'})});
-  const response=await handleCheckout(request,{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic'},fetcher);
-  assert.equal(response.status,status);
-  assert.equal(calls.some(u=>u.includes('prepare_allocated_attempt')||u.includes('api.stripe.com')),false);
-  assert.equal(calls.some(u=>u.endsWith('/has_current_legal_acceptance')),true);
+test('commercial checkout fails closed for obsolete consent and unavailable legal binding',async()=>{
+ const cases=[
+   [{plan:'founding',accepted:true,termsVersion:'founding-12-standard-v1'},{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic'},400],
+   [{plan:'founding',accepted:false,termsVersion:'commercial-screening-v2'},{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic'},400],
+   [{plan:'founding',accepted:true,termsVersion:'commercial-screening-v2'},{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic',COMMERCIAL_CHECKOUT_BINDING_TEST_ENABLED:'false'},503]
+ ];
+ for(const [body,settings,status] of cases){
+   const m=mock();const calls=[];
+   const fetcher=async(url,opts)=>{calls.push(String(url));return m.fetcher(url,opts);};
+   const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify(body)});
+   const response=await handleCheckout(request,settings,fetcher);
+   assert.equal(response.status,status);
+   assert.equal(calls.some(u=>u.includes('prepare_legal_checkout')||u.includes('prepare_allocated_attempt')||u.includes('api.stripe.com')),false);
  }
+});
+
+test('commercial checkout requires successful transactional legal binding before Stripe',async()=>{
+ const calls=[];
+ const fetcher=async(url,opts)=>{
+   calls.push(String(url));
+   if(String(url).endsWith('/rest/v1/rpc/prepare_legal_checkout')){
+     assert.deepEqual(JSON.parse(opts.body),{p_user:user,p_plan:'founding',p_terms:'commercial-screening-v2'});
+     return json({plan:'waitlist'});
+   }
+   return mock().fetcher(url,opts);
+ };
+ const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({plan:'founding',accepted:true,termsVersion:'commercial-screening-v2'})});
+ const response=await handleCheckout(request,{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic',COMMERCIAL_CHECKOUT_BINDING_TEST_ENABLED:'true'},fetcher);
+ assert.equal(response.status,409);
+ assert.equal(calls.filter(u=>u.endsWith('/prepare_legal_checkout')).length,1);
+ assert.equal(calls.some(u=>u.includes('api.stripe.com')||u.includes('prepare_allocated_attempt')),false);
 });

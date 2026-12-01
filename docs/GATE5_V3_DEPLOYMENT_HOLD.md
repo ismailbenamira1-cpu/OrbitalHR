@@ -1,0 +1,2 @@
+# V3 deployment hold
+Full rollback rehearsal verified no anon/authenticated INSERT or UPDATE column privileges across six billing/closure/evidence tables. Persistent deployment is not authorized before integrated concurrency proof. Connector sessions serialize; independent SQL sessions are required. Existing isolated checkout test is not full candidate proof. Prepare isolated fixtures for roster capacity and legal release contention; no production changes. Keep checkout disabled.

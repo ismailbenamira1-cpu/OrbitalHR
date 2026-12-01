@@ -1,0 +1,30 @@
+name: Commercial screening regression
+on:
+  push:
+    branches: ['gate5/commercial-screening']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: node tests/commercial-screening.mjs
+      - run: node tests/commercial-checkout-interlock.mjs
+      - run: node tests/closed-checkout-reconciliation.mjs
+      - name: Audit external AI references in tracked application source
+        shell: bash
+        run: |
+          set +e
+          git grep -nEi 'generativelanguage|api\.anthropic\.com|api\.openai\.com|generateContent|GoogleGenerativeAI|GEMINI_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY' -- src functions public
+          status=$?
+          if [ "$status" -eq 0 ]; then echo "Review remaining provider references"; exit 1; fi
+          if [ "$status" -ne 1 ]; then exit "$status"; fi
+      - run: npm test

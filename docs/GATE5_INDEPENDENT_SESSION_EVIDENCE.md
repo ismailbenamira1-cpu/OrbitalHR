@@ -1,0 +1,2 @@
+# Independent session probe evidence
+Founder supplied SQL Editor screenshot showing contender_pid=163841, holder_visible=true, acquired=false for advisory lock (724107,987654321). Separate browser tabs were used per test instructions. Preliminary overlap probe passed; actual application trigger concurrency and post-release retry remain to be verified. No persistent deployment authorized by this evidence alone.

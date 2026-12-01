@@ -1,3 +1,6 @@
+import {reconcileClosedCheckout} from './closed-checkout-reconciliation.js';
+import {processClosureTask} from './closure-task-processor.js';
+import {closureTaskStore} from './closure-task-store.js';
 import {apiReply} from './security.js';
 import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
 import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-checkout.js';
@@ -9,6 +12,12 @@ async function rpc(config,name,args,fetcher) {
  if(!r.ok) throw Error('Database request failed');
  const value=await r.json();
  return Array.isArray(value)?value[0]:value;
+}
+async function requireOpenAccount(config,user,fetcher) {
+ const r=await fetcher(config.url+'/rest/v1/manual_account_closures?select=user_id&user_id=eq.'+encodeURIComponent(user),{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
+ if(!r.ok)throw Error('Closure verification unavailable');
+ const rows=await r.json();
+ if(!Array.isArray(rows)||rows.length!==0)throw Error('Account closed or closure verification invalid');
 }
 export async function handleCheckout(request,env,fetcher=fetch) {
  try {
@@ -27,24 +36,23 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
- if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='founding-12-standard-v1') return apiReply({error:'Offer acceptance required'},400);
- // Opt-in rehearsal only; existing sandbox billing tests remain unaffected.
- if(!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true'){
-  if(await rpc(config,'has_current_legal_acceptance',{p_user:user},fetcher)!==true)return apiReply({error:'Current legal acceptance required'},403);
-  if(await rpc(config,'has_current_dpa_execution',{p_user:user},fetcher)!==true)return apiReply({error:'Executed DPA required'},403);
- }
- const a=await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
+ if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!=='commercial-screening-v2') return apiReply({error:'Offer acceptance required'},400);
+ // Commercial branch: never fall back to unbound legacy checkout.
+ // The transactional RPC must be deployed and verified in staging first.
+ if(env.LEGAL_ACCEPTANCE_TEST_ENABLED!=='true'||env.COMMERCIAL_CHECKOUT_BINDING_TEST_ENABLED!=='true')return apiReply({error:'Commercial checkout binding verification pending'},503);
+ const a=await rpc(config,'prepare_legal_checkout',{p_user:user,p_plan:body.plan,p_terms:body.termsVersion},fetcher);
  if(a?.plan==='waitlist') return apiReply({error:'Founding offers temporarily reserved'},409);
- if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
- if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
- if(await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
+ if(!a||a.plan!==body.plan||a.state!=='reserved'||!a.attempt_id)return apiReply({error:'Checkout requires legal reconciliation'},409);
  if(a.stripe_session_id){
  if(a.checkout_origin!==origin) throw Error('Recovery origin mismatch');
+ await requireOpenAccount(config,user,fetcher);
  const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher,Date.now(),live);
  if(!resumed) return apiReply({error:'Existing checkout requires reconciliation'},409);
+ await requireOpenAccount(config,user,fetcher);
  return apiReply({url:resumed.url});
  }
  if(!Number.isFinite(Date.parse(a.created_at))||Date.now()-Date.parse(a.created_at)>=20*3600000) return apiReply({error:'Existing checkout requires reconciliation'},409);
+ await requireOpenAccount(config,user,fetcher);
  let customer=a.bound_customer_id;
  if(!customer){
  const form=new URLSearchParams({'metadata[orbital_user_id]':user});
@@ -58,9 +66,23 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const args={p_user:user,p_attempt:a.attempt_id,p_customer:customer,p_origin:origin};
  const bound=await rpc(config,name,args,fetcher);
  if(bound?.bound_customer_id!==customer||bound.checkout_origin!==args.p_origin||bound.stripe_session_id) throw Error('Binding mismatch');
+ await requireOpenAccount(config,user,fetcher);
  const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
- const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
- if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
+ try {
+  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
+  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
+ } catch (error) {
+  // Known remote session but uncertain database write: fail closed, never disclose URL.
+  // Expire only a session whose exact server-owned binding Stripe confirms.
+  try { await reconcileClosedCheckout({plan:a.plan,attemptId:a.attempt_id,userId:user,customerId:customer,sessionId:session.sessionId},key,fetcher); } catch { /* remote outcome unknown; operator reconciliation required */ }
+  throw error;
+ }
+ try { await requireOpenAccount(config,user,fetcher); }
+ catch (error) {
+  // Persisted session is recoverable through the closure queue; never return its URL.
+  try { await processClosureTask(a.attempt_id,env,closureTaskStore(env,fetcher),fetcher); } catch { /* unresolved task retained for operator review */ }
+  throw error;
+ }
  return apiReply({url:session.url});
  } catch {return apiReply({error:'Checkout temporarily unavailable; do not retry payment outside OrbitalHR'},503);}
 }

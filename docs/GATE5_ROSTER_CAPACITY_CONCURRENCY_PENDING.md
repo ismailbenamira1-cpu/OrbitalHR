@@ -1,0 +1,5 @@
+# Roster capacity concurrency — pending
+
+30 November 2026. Parallel connector calls attempted transaction advisory lock (724106,700049) with an eight-second hold and a separate try-lock probe. Holder PID 121218 finished 18:14:20.512187 UTC; contender PID 121223 checked 18:14:23.371209 UTC, holder_visible=false, acquired=true. Calls did not overlap; no concurrency pass can be claimed. No data or schema changes.
+
+Before deployment, use independent staging connections with the reviewed capacity draft installed and a dedicated synthetic entitled user with 49 rows. Session A inserts row 50 and holds transaction open; session B inserts a different row for the same owner. Verify B waits on advisory lock while A remains open; commit A, verify B rejects with SQLSTATE 23514 and final count 50. Repeat with A rollback, B succeeds, final count 50. Verify different owners do not share capacity; clean up synthetic rows/accounts and remove draft if temporary. Test authenticated REST separately. Do not use production. Existing over-limit records must not be deleted. Review RLS visibility and transaction isolation before approval.

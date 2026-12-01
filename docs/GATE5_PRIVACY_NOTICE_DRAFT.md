@@ -1,3 +1,7 @@
+# Commercial release alignment — DRAFT, NOT EFFECTIVE
+
+Proposed scope only; not a description of current production. Publication requires verified deployment, vendor diligence and legal approval.
+
 # OrbitalHR Privacy Notice — DRAFT, NOT APPROVED FOR PUBLICATION
 **Draft date:** 15 November 2026  
 **Status:** Internal legal/technical review. Replace every [PLACEHOLDER] and validate actual practices before publication.
@@ -15,12 +19,12 @@ This notice covers visitors, prospective customers, and account holders of Orbit
 ## 3. Information we handle
 - **Account and sign-in:** work email, Supabase account identifier and authentication/session information.
 - **Customer employee roster:** employee name, home country, destination country/region, job role, recorded stay days, payroll arrangement, visa/stay extension status, social-security certificate status, associated timestamps, and derived compliance-screening results. Customers must not upload passport scans, government ID numbers, birth dates, health details, salary records or other sensitive material unless a reviewed feature specifically requires and protects it.
-- **AI feature inputs:** customer questions and recent chat history, relevant employee screening fields and derived flags. The server substitutes saved employee names with aliases and excludes database IDs from structured model inputs; obvious contacts/identifiers in text are filtered. **This is pseudonymization, not guaranteed anonymization**: travel, role and free-form text may still identify a person.
+- **Screening report inputs:** saved roster fields and derived flags processed within the application; the proposed commercial release does not forward employee records, questions or chat history to external AI providers.
 - **Early access:** company name, business email, company size, requested host countries, and submission time.
 - **Anti-abuse and service operations:** Cloudflare Turnstile verification, security events, and keyed hashed IP/email rate-limit counters. Cloudflare and infrastructure providers may separately handle connection logs, IP addresses or request metadata under their practices. Actual log categories and retention require verification.
 
 ## 4. Why we use information
-We use information to authenticate users, maintain customer-scoped rosters, calculate internal screening alerts, generate optional AI explanations and employee briefs, respond to support/privacy requests, manage requested early-access contact, secure systems, investigate abuse and meet legal obligations. Do not use customer employee data for targeted advertising, reselling, or independent AI training without an explicit, lawful, separately documented authorization.
+We use information to authenticate users, maintain customer-scoped rosters, calculate internal screening alerts, generate structured screening reports and employee briefs, respond to support/privacy requests, manage requested early-access contact, secure systems, investigate abuse and meet legal obligations. Do not use customer employee data for targeted advertising, reselling, or independent AI training without an explicit, lawful, separately documented authorization.
 
 Outputs are **screening indicators only**, not legally verified determinations, permission to work, immigration advice, or tax/social-security clearance.
 
@@ -31,7 +35,7 @@ Customers must have an appropriate legal basis/authority to supply employee data
 - **Stripe:** hosted subscription checkout, billing portal, customer and invoice metadata; account-specific processing and retention terms remain under review.
 - **Supabase:** authentication and database hosting; verify project region and executed contract/data-processing terms.
 - **Cloudflare:** hosting, Pages Functions, Turnstile and security infrastructure; verify geographic routing/logging, privacy terms and subprocessors.
-- **Google Gemini:** currently configured AI generation where enabled, through server-side requests. AI inputs are minimized but may still contain personal information. If the alternative Anthropic integration is enabled, update this notice accordingly.
+- **External AI:** Google Gemini and Anthropic are excluded from the proposed commercial employee-data processing scope; deployment and outbound-call verification remain release prerequisites.
 Data may be processed outside Canada depending on actual service configuration and vendors. Before publication, document hosting regions, recipient organizations, vendor retention, training use, safeguards, access and international-transfer risks. Do not claim Canadian-only storage, zero retention or no model training until contractually verified.
 
 ## 7. Safeguards
