@@ -1,0 +1,2 @@
+# Installed V4 concurrency
+Operator reported successful legal lock test and combined roster/billing lock test in independent SQL editor tabs. Independent database query confirmed total 50, A=1, B=0. Sequential 51st insertion also rejected with exact capacity error. Synthetic roster, billing account and auth user removed. Tests used administrative sessions; full checkout versus actual closure and authenticated concurrent roster path not independently exercised. Checkout remains disabled.
