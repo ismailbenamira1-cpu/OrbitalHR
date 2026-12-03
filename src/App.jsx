@@ -97,8 +97,8 @@ const LEVEL_STYLE = {
 
 function LevelBadge({ level }) {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${LEVEL_STYLE[level] || LEVEL_STYLE.OK}`}>
-      {level === 'BREACH' ? 'ESCALATE' : level}
+    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${LEVEL_STYLE[level] || LEVEL_STYLE.WATCH}`}>
+      {level === 'BREACH' ? 'ESCALATE' : LEVEL_STYLE[level] ? level : 'REVIEW'}
     </span>
   );
 }
@@ -109,7 +109,7 @@ function ConfidenceBadge({ conf }) {
 }
 
 function PillarMeter({ p }) {
-  if (p.reviewRequired) return <div className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900"><strong>{p.pillar === 'visa' ? 'Authorised stay review required' : 'Country-specific review required'}</strong><p>{p.action}</p></div>;
+  if (p.reviewRequired) return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-amber-900"><strong>{p.pillar === 'visa' ? 'Authorised stay review required' : 'Country-specific review required'}</strong><p>{p.action}</p></div>;
   return (
     <div className="mt-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
       <div className="flex items-center justify-between">
@@ -292,6 +292,7 @@ export default function App() {
   const [employees, setEmployees] = useState(DEFAULT_EMPLOYEES);
   const [selectedId, setSelectedId] = useState(DEFAULT_EMPLOYEES[0].id);
   const [filterMode, setFilterMode] = useState('ALL');
+  const [rosterSearch, setRosterSearch] = useState('');
   const [eorFee, setEorFee] = useState(599);
   const [orbitalFee, setOrbitalFee] = useState(55);
 
@@ -1030,7 +1031,7 @@ const generateAiBrief = async (employee) => {
         )}
 
         {/* Live Employee Risk Matrix Table */}
-        <div className="space-y-1"><h2 className="text-xl font-bold tracking-tight text-slate-900">Employee risk register</h2><p className="text-sm text-slate-600">Select an employee to inspect their screening details. On smaller screens, scroll the table horizontally.</p></div>
+        <div className="flex flex-wrap items-end justify-between gap-3"><div className="space-y-1"><h2 className="text-xl font-bold tracking-tight text-slate-900">Employee risk register</h2><p className="text-sm text-slate-600">Select an employee to inspect their screening details. On smaller screens, scroll the table horizontally.</p></div><label className="text-xs font-semibold text-slate-700">Search roster<input type="search" value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)} placeholder="Name, home or destination" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal sm:w-64"/></label></div>
         <div role="region" aria-label="Employee risk register" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="min-w-[960px] w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
@@ -1045,10 +1046,10 @@ const generateAiBrief = async (employee) => {
               </tr>
             </thead>
          <tbody className="divide-y divide-slate-200">
-                {filteredEmployees.map((emp) => (
+                {filteredEmployees.filter(emp => [emp.name,emp.homeCountry,emp.hostRegion].some(v=>String(v??'').toLowerCase().includes(rosterSearch.trim().toLowerCase()))).map((emp) => (
                   <tr key={emp.id} onClick={() => setSelectedId(emp.id)} className={`cursor-pointer transition ${selectedEmployee?.id === emp.id ? 'bg-indigo-50/60' : 'hover:bg-slate-50'}`}>
                     <td className="px-4 py-3.5">
-                      <div className="font-semibold text-slate-900">{emp.name}</div>
+                      <button type="button" aria-pressed={selectedEmployee?.id === emp.id} onClick={()=>setSelectedId(emp.id)} className="text-left font-semibold text-indigo-800 hover:underline">{emp.name}</button>
                       <div className="text-xs text-slate-500">{emp.homeCountry} · {emp.role}</div>
                     </td>
                     <td className="px-4 py-3.5 font-medium text-slate-800">{emp.hostRegion}</td>
@@ -1070,7 +1071,7 @@ const generateAiBrief = async (employee) => {
                       <div className="mt-1 max-w-[11rem] text-[11px] text-slate-600">{emp.ssInfo.form}</div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className="inline-flex rounded-lg bg-indigo-700 px-2.5 py-1 text-xs font-semibold text-white">
+                      <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800">
                         {emp.recommendation}
                       </span>
                       {emp.complianceActions.length > 1 && <ul className="mt-2 space-y-1 text-xs text-slate-700">{emp.complianceActions.slice(1).map(a => <li key={a.risk}>{a.text}</li>)}</ul>}
@@ -1081,10 +1082,10 @@ const generateAiBrief = async (employee) => {
                           <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
                             {loadingId === emp.id ? 'Analyzing...' : 'Screening Brief'}
                           </button>
-                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
+                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
                             <Edit3 className="h-4 w-4" />
                           </button>
-                          <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-rose-600" title="Remove" aria-label={`Remove ${emp.name}`}>
+                          <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-rose-600" title="Remove" aria-label={`Remove ${emp.name}`}>
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -1099,13 +1100,15 @@ const generateAiBrief = async (employee) => {
                     </td>
                   </tr>
                 ))}
+                {!filteredEmployees.some(emp=>[emp.name,emp.homeCountry,emp.hostRegion].some(v=>String(v??'').toLowerCase().includes(rosterSearch.trim().toLowerCase()))) && <tr><td colSpan={7} className="px-6 py-10 text-center text-sm text-slate-600">No employees match this view. Try another search or filter.</td></tr>}
               </tbody>
             </table>
           </div>
 
         {/* Selected Employee Deep-Dive Compliance Inspector */}
         {selectedEmployee && (
-          <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:grid-cols-3">
+            <div className="border-b border-slate-200 pb-4 lg:col-span-3"><p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">Employee screening details</p><h2 className="mt-1 text-xl font-bold text-slate-900">{selectedEmployee.name}</h2><p className="text-sm text-slate-600">{selectedEmployee.homeCountry} → {selectedEmployee.hostRegion} · {selectedEmployee.daysUsed} days recorded</p></div>
             <div className="space-y-2 border-b border-slate-100 pb-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
               <div className="flex items-center gap-2 text-xs font-bold uppercase text-indigo-600">
                 <Globe className="h-4 w-4" /> Pillar 6: Visa & Right-to-Work Tracking
@@ -1116,13 +1119,13 @@ const generateAiBrief = async (employee) => {
             </div>
 
             <div className="space-y-2 border-b border-slate-100 pb-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase text-rose-600">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
                 <ShieldAlert className="h-4 w-4" /> Pillar 2: Employer PE & Individual Tax Screening
               </div>
               <p className="text-sm font-semibold text-slate-900">{selectedEmployee.rule.taxRuleShort}</p>
               {selectedEmployee.rule.regionalPlaceholder && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><strong>{selectedEmployee.rule.jurisdictionNotice}</strong>{Object.entries(selectedEmployee.rule.countryReview).map(([country, note]) => <p key={country} className="mt-1"><strong>{country}:</strong> {note}</p>)}</div>}
               <div className="grid gap-2">
-                <div className="rounded-lg bg-rose-50 p-2.5">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-xs text-rose-900">PE / employer-presence risk</strong>
                     <LevelBadge level={selectedEmployee.peLevel} />
@@ -1132,7 +1135,7 @@ const generateAiBrief = async (employee) => {
                     {selectedEmployee.pillars.pe.reviewRequired ? 'No regional PE threshold' : `Orbital PE policy threshold: ${selectedEmployee.pillars.pe.subRisks?.pe?.limit || selectedEmployee.pillars.pe.limit} days`}
                   </p>
                 </div>
-                <div className="rounded-lg bg-amber-50 p-2.5">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-xs text-amber-900">Individual tax-residency risk</strong>
                     <LevelBadge level={selectedEmployee.taxResidencyLevel} />
@@ -1156,7 +1159,7 @@ const generateAiBrief = async (employee) => {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase text-emerald-700">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
                 <FileCheck2 className="h-4 w-4" /> Pillar 1: Social-Security & Certificate Screening
               </div>
               <p className="text-sm font-semibold text-slate-900">{selectedEmployee.ssInfo.form}</p>
