@@ -4,13 +4,15 @@ export async function handleOffer(request,env,fetcher=fetch){
  try{
  const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
  const config=live?productionBillingConfig(env,request):previewConfig(env,request);
- if(!config||(live?env.BILLING_LIVE_OFFER_ENABLED:env.BILLING_OFFER_TEST_ENABLED)!=='true')return apiReply({error:'Offer unavailable'},503);
+ if(!config||(live?env.BILLING_LIVE_OFFER_ENABLED:env.BILLING_OFFER_TEST_ENABLED)!=='true')return apiReply({error:new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev'?(config?'Offer unavailable [G5-O02]':'Offer unavailable [G5-O01]'):'Offer unavailable'},503);
  const user=await authenticatePreview(request,config,fetcher);
  if(!user)return apiReply({error:'Verified sign-in required'},401);
  if(live){const v=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});if(!v.ok||await v.json()!==true)return apiReply({error:'Company verification required'},403);}
  const account=await activateTrial(config,user,fetcher);
  if(account.subscription_status!=='none')return apiReply({error:'Existing subscription'},409);
- const r=await fetcher(config.url+'/rest/v1/rpc/allocate_billing_plan',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
+ const headers={apikey:config.service,'Content-Type':'application/json'};
+ if(!live && /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(config.service)) headers.Authorization='Bearer '+config.service;
+ const r=await fetcher(config.url+'/rest/v1/rpc/allocate_billing_plan',{method:'POST',headers,body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
  if(!r.ok)throw Error('Allocation unavailable');
  const plan=await r.json();
  if(!['founding','standard','waitlist'].includes(plan))throw Error('Invalid allocation');
