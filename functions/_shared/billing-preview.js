@@ -32,10 +32,24 @@ export async function activateTrial(config, userId, fetcher = fetch) {
   if (!Array.isArray(rows) || rows.length !== 1) throw Error('account missing');
   return {...rows[0], entitlement:billingEntitlement(rows[0])};
 }
+// Fixed diagnostic codes only; never return environment values or credentials.
+function previewFailure(request,env) {
+  if(new URL(request.url).origin!=='https://gate5-transactional-checkout.orbitalhr.pages.dev') return 'Billing preview unavailable';
+  const expected='https://clijflnmtyqjexocbjqq.supabase.co';
+  const code=env.BILLING_PREVIEW_ENABLED!=='true'?'P01':
+    env.BILLING_PREVIEW_ORIGIN!==new URL(request.url).origin?'P02':
+    !verifySameOrigin(request)?'P03':
+    env.BILLING_STAGING_SUPABASE_URL!==expected?'P04':
+    env.SUPABASE_URL!==expected?'P05':
+    env.VITE_SUPABASE_URL!==expected?'P06':
+    !env.BILLING_STAGING_ANON_KEY?'P07':
+    !env.BILLING_STAGING_SERVICE_ROLE_KEY?'P08':'P00';
+  return 'Billing preview unavailable [G5-'+code+']';
+}
 export async function handleTrial(request, env, fetcher = fetch) {
   try {
     const config = new URL(request.url).origin === 'https://orbitalhr.pages.dev' ? productionBillingConfig(env,request) : previewConfig(env,request);
-    if (!config) return apiReply({error:'Billing preview unavailable'},503);
+    if (!config) return apiReply({error:previewFailure(request,env)},503);
     const id = await authenticatePreview(request,config,fetcher);
     if (!id) return apiReply({error:'Verified sign-in required'},401);
     if (new URL(request.url).origin === 'https://orbitalhr.pages.dev') {
