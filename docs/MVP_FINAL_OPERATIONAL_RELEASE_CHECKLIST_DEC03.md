@@ -1,0 +1,5 @@
+# Final operational release checklist — Dec 3 2026
+
+Passed within staging scope: checkout/reconciliation, roster authorization, founder authenticated browser acceptance, CI, screening regression, restricted synthetic privacy tracker and technical rehearsal. Production and preview Cloudflare binding inventories inspected; production branch main. Presence of Gemini binding is not proof of runtime use. Supabase primary regions verified Canada Central staging and EU North production.
+
+Before external real-data release: verify supplier account terms, SMTP provider, logging and retention, backup availability and recovery procedure; confirm private real-case tracker and founder response drill; document escalation contact; actual customer DPA and explicit operator clearance; reconcile production AI behavior with disclosures without changing AI absent authorization; confirm applicable legal review and screening limitations. Before live billing: independent founding renewal safety and live activation conditions. Full backup restoration and extended renewal simulation deferred, not passed. No production changes or expenditure.
