@@ -17,7 +17,13 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const key=live?env.STRIPE_LIVE_SECRET_KEY:env.STRIPE_SECRET_KEY;
  const origin=live?'https://orbitalhr.pages.dev':env.BILLING_PREVIEW_ORIGIN;
  const prices=live?LIVE_BILLING_PRICES:BILLING_PRICES;
- if(!config||(!live&&config.url!==STAGING)||(live?env.BILLING_LIVE_CHECKOUT_ENABLED:env.BILLING_CHECKOUT_TEST_ENABLED)!=='true'||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')) return apiReply({error:'Checkout unavailable'},503);
+ if(!config||(!live&&config.url!==STAGING)||(live?env.BILLING_LIVE_CHECKOUT_ENABLED:env.BILLING_CHECKOUT_TEST_ENABLED)!=='true'||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')) {
+  if(!live && new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev' && config?.url===STAGING) {
+   const verified=await authenticatePreview(request,config,fetcher);
+   if(verified) return apiReply({error:env.BILLING_CHECKOUT_TEST_ENABLED!=='true'?'Checkout unavailable: sandbox activation flag invalid':!/^sk_test_/.test(key||'')?'Checkout unavailable: sandbox Stripe credential invalid':'Checkout unavailable'},503);
+  }
+  return apiReply({error:'Checkout unavailable'},503);
+ }
  const user=await authenticatePreview(request,config,fetcher);
  if(!user) return apiReply({error:'Verified sign-in required'},401);
  if(live&&await rpc(config,'is_verified_billing_owner',{p_user:user},fetcher)!==true)return apiReply({error:'Company verification required'},403);
