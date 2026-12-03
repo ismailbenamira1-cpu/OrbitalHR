@@ -47,9 +47,11 @@ function previewFailure(request,env) {
   return 'Billing preview unavailable [G5-'+code+']';
 }
 export async function handleTrial(request, env, fetcher = fetch) {
+  let stage='T01';
   try {
     const config = new URL(request.url).origin === 'https://orbitalhr.pages.dev' ? productionBillingConfig(env,request) : previewConfig(env,request);
     if (!config) return apiReply({error:previewFailure(request,env)},503);
+    stage='T02';
     const id = await authenticatePreview(request,config,fetcher);
     if (!id) return apiReply({error:'Verified sign-in required'},401);
     if (new URL(request.url).origin === 'https://orbitalhr.pages.dev') {
@@ -57,8 +59,9 @@ export async function handleTrial(request, env, fetcher = fetch) {
       if(!res.ok)return apiReply({error:'Company verification unavailable'},503);
       if(await res.json()!==true)return apiReply({error:'Company verification required'},403);
     }
+    stage='T03';
     return apiReply(await activateTrial(config,id,fetcher));
-  } catch { return apiReply({error:'Billing temporarily unavailable'},503); }
+  } catch { return apiReply({error:new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev'?'Billing temporarily unavailable [G5-'+stage+']':'Billing temporarily unavailable'},503); }
 }
 
 // Production is opt-in and must never use the staging database.
