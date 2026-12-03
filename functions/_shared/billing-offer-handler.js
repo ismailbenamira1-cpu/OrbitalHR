@@ -14,6 +14,6 @@ export async function handleOffer(request,env,fetcher=fetch){
  if(!r.ok)throw Error('Allocation unavailable');
  const plan=await r.json();
  if(!['founding','standard','waitlist'].includes(plan))throw Error('Invalid allocation');
- return apiReply({plan,termsVersion:'founding-12-standard-v1'});
+ return apiReply({plan,termsVersion:!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true'?'commercial-screening-v2':'founding-12-standard-v1'});
  }catch{return apiReply({error:'Offer temporarily unavailable'},503);}
 }
