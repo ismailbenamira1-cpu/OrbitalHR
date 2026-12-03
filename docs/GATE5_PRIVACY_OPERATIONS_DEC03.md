@@ -1,0 +1,11 @@
+# Privacy operations — controlled MVP procedure
+
+Owner: founder acting as Privacy Officer. Use the previously confirmed monitored MFA mailbox. Maintain a private access-restricted tracker, not this public repository. Record case ID, receipt UTC, category, verified authority, scope, deadline, owner, action, evidence reference and closure. Never store roster contents, credentials or signed agreements in GitHub.
+
+Request handling: acknowledge within five business days as operational target, verify identity and employer authority before disclosure, coordinate employee requests with customer, export only authorized scope, correct or delete verified rows, confirm completion. For verified single-owner closure use operator_close_roster only after checking exact user and scope; verify deletion and blocked writes, record exceptions and backup expiry. Target 30 days for eligible roster deletion; do not promise company-wide or backup erasure. Apply applicable statutory deadlines if shorter.
+
+Incident handling: record discovery UTC, restrict access, preserve minimal evidence, assess affected data and customers, revoke compromised sessions or rotate secrets when warranted, escalate to founder and relevant supplier, assess notification obligations and real risk of significant harm where applicable. Target customer notice within 48 hours of awareness where applicable under executed DPA; do not delay legally required notice. Document decisions and breach records, recovery and prevention. No actual incident is asserted.
+
+Tabletop cases for rehearsal: (1) unverified employee requests roster export: no disclosure, verify authority and route to employer; (2) verified owner requests closure: exact account check, scoped operator deletion, verify no residual rows and denied writes; (3) suspected credential exposure: revoke/rotate affected credentials, assess logs, notify as required, record timeline; (4) cross-account access allegation: contain, preserve evidence, assess scope and notify as required. These are expected responses, not evidence of founder execution.
+
+Outstanding: founder private tracker and tabletop confirmation, secondary emergency contact, supplier escalation/retention verification, applicable legal deadlines and actual customer DPA. Backup restoration rehearsal deferred. No production changes or additional expenditure.
