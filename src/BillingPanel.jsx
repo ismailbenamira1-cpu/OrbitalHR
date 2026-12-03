@@ -22,7 +22,7 @@ function BillingAccount({session}){
  try{
  if(kind==='offer'){setAccepted(false);setOffer(await call('offer'));}
  else {
- const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:'founding-12-standard-v1'}:{});
+ const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:offer.termsVersion}:{});
  const url=new URL(data.url);
  if(url.origin!==(kind==='checkout'?'https://checkout.stripe.com':'https://billing.stripe.com')||url.username||url.password)throw Error('Invalid billing link');
  window.location.assign(url.href);
@@ -41,7 +41,7 @@ function BillingAccount({session}){
  <p className="font-semibold">{offer.plan==='founding'?'CAD $99/month for the first 12 paid months, then CAD $149/month':'CAD $149/month'}</p>
  {live&&<p className="text-sm text-slate-600">Up to 50 employee records. No setup fee or annual commitment. Cancel before renewal; access continues through the paid period. No routine refunds for used subscription periods, except where legally required or for billing errors.</p>}
  <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.{live?' I also accept the subscription conditions stated above.':''}</label>
- <button disabled={live||!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{live?'Continue to secure checkout':'Continue to test checkout'}</button>
+ <button disabled={live||!accepted||busy||!['founding-12-standard-v1','commercial-screening-v2'].includes(offer.termsVersion)} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{live?'Continue to secure checkout':'Continue to test checkout'}</button>
  </div>}
  {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
  {error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
