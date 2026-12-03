@@ -246,7 +246,7 @@ function CopilotPanel({ session, onSignIn }) {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex h-[min(42rem,calc(100vh-3rem))] w-[min(38rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <div className="fixed bottom-4 right-4 z-50 flex h-[min(42rem,calc(100dvh-2rem))] w-[min(38rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
       <div className="flex items-center justify-between bg-indigo-600 px-4 py-3 text-white">
         <span className="text-sm font-semibold">Roster screening</span>
         <button onClick={() => setOpen(false)} aria-label="Close copilot">
@@ -622,7 +622,7 @@ const generateAiBrief = async (employee) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
                 isSupabaseConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
@@ -663,12 +663,12 @@ const generateAiBrief = async (employee) => {
 
       {/* Hero + Early Access Lead Capture */}
       <section className="border-b border-slate-200 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-12 lg:items-center">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:py-14 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
               Built for 50–500 Employee US & Canadian Companies
             </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
               Screen cross-border mobility risks before making HR decisions.
             </h1>
             <p className="text-base text-slate-300 max-w-2xl">
@@ -692,7 +692,7 @@ const generateAiBrief = async (employee) => {
                 type="email"
                 required
                 maxLength={254}
-                placeholder="Work email (CFO / HR)"
+                aria-label="Work email" autoComplete="email" placeholder="Work email (CFO / HR)"
                 value={leadForm.work_email}
                 onChange={(e) => setLeadForm({ ...leadForm, work_email: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder-slate-400"
@@ -701,13 +701,13 @@ const generateAiBrief = async (employee) => {
                 type="text"
                 required
                 maxLength={120}
-                placeholder="Company name"
+                aria-label="Company name" autoComplete="organization" placeholder="Company name"
                 value={leadForm.company_name}
                 onChange={(e) => setLeadForm({ ...leadForm, company_name: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder-slate-400"
               />
               <select
-                value={leadForm.company_size}
+                aria-label="Company size" value={leadForm.company_size}
                 onChange={(e) => setLeadForm({ ...leadForm, company_size: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white"
               >
@@ -719,7 +719,7 @@ const generateAiBrief = async (employee) => {
               <input
                 type="text"
                 maxLength={200}
-                placeholder="Host countries (e.g. UK, India)"
+                aria-label="Host countries" placeholder="Host countries (e.g. UK, India)"
                 value={leadForm.target_countries}
                 onChange={(e) => setLeadForm({ ...leadForm, target_countries: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder-slate-400"
@@ -762,7 +762,7 @@ const generateAiBrief = async (employee) => {
       </div>
 
       {/* Main Workspace */}
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
         {session?.access_token && window.location.origin==='https://orbitalhr.pages.dev' && <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>}
         <BillingPanel session={session} />
         {passwordPreview && session?.user?.email_confirmed_at && <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
@@ -803,6 +803,7 @@ const generateAiBrief = async (employee) => {
         </div>
 
         {/* KPI Strip */}
+        <div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-widest text-indigo-700">Mobility workspace</p><h2 className="text-2xl font-bold tracking-tight text-slate-900">Compliance overview</h2><p className="text-sm text-slate-600">Review screening alerts and prioritize employee cases for professional verification.</p></div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-center justify-between text-slate-500">
@@ -867,6 +868,7 @@ const generateAiBrief = async (employee) => {
               <button
                 key={tab.id}
                 onClick={() => setFilterMode(tab.id)}
+                aria-pressed={filterMode === tab.id}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   filterMode === tab.id
                     ? 'bg-indigo-600 text-white'
@@ -1028,8 +1030,9 @@ const generateAiBrief = async (employee) => {
         )}
 
         {/* Live Employee Risk Matrix Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
+        <div className="space-y-1"><h2 className="text-xl font-bold tracking-tight text-slate-900">Employee risk register</h2><p className="text-sm text-slate-600">Select an employee to inspect their screening details. On smaller screens, scroll the table horizontally.</p></div>
+        <div role="region" aria-label="Employee risk register" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="min-w-[960px] w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Employee & Home</th>
@@ -1078,10 +1081,10 @@ const generateAiBrief = async (employee) => {
                           <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
                             {loadingId === emp.id ? 'Analyzing...' : 'Screening Brief'}
                           </button>
-                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit">
+                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
                             <Edit3 className="h-4 w-4" />
                           </button>
-                          <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-rose-600" title="Remove">
+                          <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-rose-600" title="Remove" aria-label={`Remove ${emp.name}`}>
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -1255,7 +1258,7 @@ const generateAiBrief = async (employee) => {
               <input
                 type="email"
                 required
-                placeholder="you@company.com"
+                aria-label="Work email for sign in" autoComplete="email" placeholder="you@company.com"
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
