@@ -1,0 +1,5 @@
+# Real-data MVP release decision — December 3, 2026
+
+Founder explicitly elects to retain real employee input and skip fictional-only restriction. This supersedes the proposed fictional-only release scope, not its privacy obligations. No production activation authorized by this record.
+
+Existing commercial DPA candidate and privacy incident runbook retained. Founder previously confirmed monitored MFA-protected privacy mailbox; independent verification absent. Before external real-data onboarding: verify customer identity and authority, execute current DPA privately, record version/hash, verify supplier contracts/regions/retention and actual AI processing, rehearse authorized export and single-owner closure, establish incident/request evidence handling and recovery readiness. No synthetic DPA may be treated as real customer authorization. Confirm correspondence authorization and exact legal release review. Extended renewal simulation deferred; live checkout remains disabled. No production changes or additional expenditure.
