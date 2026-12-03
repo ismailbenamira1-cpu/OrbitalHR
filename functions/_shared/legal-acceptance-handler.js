@@ -1,6 +1,11 @@
 import {apiReply,readLimitedJson,verifySameOrigin} from './security.js';
 import {previewConfig,authenticatePreview} from './billing-preview.js';
 
+function serviceHeaders(config){
+ const headers={apikey:config.service};
+ if(config.url==='https://clijflnmtyqjexocbjqq.supabase.co'&&/^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(config.service))headers.Authorization='Bearer '+config.service;
+ return headers;
+}
 export async function handleLegalAcceptance(request,env,fetcher=fetch){
  try{
   const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
@@ -15,7 +20,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(b.action==='release')return apiReply({release:await currentRelease(config,env,request,fetcher)});
   if(b.action==='onboarding'){
    const checks=await Promise.all(['has_current_legal_acceptance','has_current_dpa_execution'].map(async name=>{
-    const res=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
+    const res=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{...serviceHeaders(config),'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
     if(!res.ok)throw Error('Onboarding verification unavailable');
     const value=await res.json();
     if(typeof value!=='boolean')throw Error('Invalid onboarding response');
@@ -31,7 +36,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
    if(!release||release.id!==b.release||release.termsSha!==b.termsSha||release.privacySha!==b.privacySha)return apiReply({error:'Approved published release required'},409);
    name='record_legal_acceptance';args={p_user:user,p_release:b.release,p_terms_sha:b.termsSha,p_privacy_sha:b.privacySha,p_terms:true,p_privacy:true};
   }else return apiReply({error:'Invalid legal acceptance'},400);
-  const response=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
+  const response=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{...serviceHeaders(config),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
   if(!response.ok)throw Error('Legal database unavailable');
   const accepted=await response.json();
   if(typeof accepted!=='boolean')throw Error('Invalid legal response');
@@ -41,7 +46,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
 }
 
 async function currentRelease(config,env,request,fetcher){
-   const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
+   const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:serviceHeaders(config),signal:AbortSignal.timeout(7500)});
    if(!res.ok)throw Error('Release lookup unavailable');
    const rows=await res.json();
    if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid release response');
