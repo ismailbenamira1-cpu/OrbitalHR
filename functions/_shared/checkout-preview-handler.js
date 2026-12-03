@@ -5,7 +5,7 @@ import {LIVE_BILLING_PRICES} from './billing-live-prices.js';
 import {BILLING_PRICES} from './billing-prices.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 async function rpc(config,name,args,fetcher) {
- const r=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
+ const r=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json',...(config.url===STAGING&&/^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(config.service)?{Authorization:'Bearer '+config.service}:{})},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
  if(!r.ok) throw Error('Database request failed');
  const value=await r.json();
  return Array.isArray(value)?value[0]:value;
@@ -14,13 +14,13 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  try {
  const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
  const config=live?productionBillingConfig(env,request):previewConfig(env,request);
- const key=live?env.STRIPE_LIVE_SECRET_KEY:env.STRIPE_SECRET_KEY;
+ const key=live?env.STRIPE_LIVE_SECRET_KEY:typeof env.STRIPE_SECRET_KEY==='string'?env.STRIPE_SECRET_KEY.trim():'';
  const origin=live?'https://orbitalhr.pages.dev':env.BILLING_PREVIEW_ORIGIN;
  const prices=live?LIVE_BILLING_PRICES:BILLING_PRICES;
  if(!config||(!live&&config.url!==STAGING)||(live?env.BILLING_LIVE_CHECKOUT_ENABLED:env.BILLING_CHECKOUT_TEST_ENABLED)!=='true'||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')) {
   if(!live && new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev' && config?.url===STAGING) {
    const verified=await authenticatePreview(request,config,fetcher);
-   if(verified) return apiReply({error:env.BILLING_CHECKOUT_TEST_ENABLED!=='true'?'Checkout unavailable: sandbox activation flag invalid':!/^sk_test_/.test(key||'')?'Checkout unavailable: sandbox Stripe credential invalid':'Checkout unavailable'},503);
+   if(verified) return apiReply({error:env.BILLING_CHECKOUT_TEST_ENABLED!=='true'?'Checkout unavailable: sandbox activation flag invalid':!/^sk_test_/.test(key||'')?(!key?'Checkout unavailable [G5-S01: sandbox key missing]':key.startsWith('rk_test_')?'Checkout unavailable [G5-S02: restricted sandbox key]':key.startsWith('pk_test_')?'Checkout unavailable [G5-S03: publishable sandbox key]':'Checkout unavailable [G5-S04: sandbox key format rejected]'):'Checkout unavailable'},503);
   }
   return apiReply({error:'Checkout unavailable'},503);
  }
