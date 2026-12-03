@@ -139,7 +139,7 @@ function MatrixPanel() {
           <button
             key={h}
             onClick={() => setHome(h)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${home === h ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${home === h ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'}`}
           >
             Home: {h}
           </button>
@@ -238,7 +238,7 @@ function CopilotPanel({ session, onSignIn }) {
     return (
       <button
         onClick={() => session ? setOpen(true) : onSignIn()}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700"
+        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-indigo-800"
       >
         <MessageSquare className="h-4 w-4" /> Roster screening
       </button>
@@ -247,7 +247,7 @@ function CopilotPanel({ session, onSignIn }) {
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex h-[min(42rem,calc(100dvh-2rem))] w-[min(38rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-      <div className="flex items-center justify-between bg-indigo-600 px-4 py-3 text-white">
+      <div className="flex items-center justify-between bg-indigo-700 px-4 py-3 text-white">
         <span className="text-sm font-semibold">Roster screening</span>
         <button onClick={() => setOpen(false)} aria-label="Close copilot">
           <X className="h-4 w-4" />
@@ -259,7 +259,7 @@ function CopilotPanel({ session, onSignIn }) {
             <div
               className={
                 'max-w-[95%] whitespace-pre-wrap break-words leading-relaxed rounded-xl px-4 py-3 ' +
-                (m.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800')
+                (m.role === 'user' ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-800')
               }
             >
               {m.content}
@@ -270,7 +270,7 @@ function CopilotPanel({ session, onSignIn }) {
         <div ref={endRef} />
       </div>
       <div className="border-t border-slate-200 p-3">
-        <button type="button" onClick={send} disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Generate roster overview</button>
+        <button type="button" onClick={send} disabled={busy} className="rounded-lg bg-indigo-700 px-3 py-2 text-sm text-white disabled:opacity-50">Generate roster overview</button>
         <p className="mt-2 text-xs text-slate-500">Reports use OrbitalHR screening rules, not external AI. Screening is not legal advice.</p>
       </div>
     </div>
@@ -603,12 +603,12 @@ const generateAiBrief = async (employee) => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-100 text-slate-900">
       {/* Top Navbar */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-700 text-white font-bold">
               OH
             </div>
             <div>
@@ -651,7 +651,7 @@ const generateAiBrief = async (employee) => {
             ) : (
               <button
                 onClick={() => setShowAuthModal(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-800"
               >
                 <LogIn className="h-4 w-4" />
                 Company Login
@@ -662,7 +662,7 @@ const generateAiBrief = async (employee) => {
       </header>
 
       {/* Hero + Early Access Lead Capture */}
-      <section className="border-b border-slate-200 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white">
+      <section className="border-b border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:py-14 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
@@ -769,13 +769,66 @@ const generateAiBrief = async (employee) => {
           <button type="button" className="text-sm font-semibold text-indigo-700" onClick={()=>{setShowPasswordSetup(v=>!v);setAuthPassword('');setPasswordStatus('');}}>Set or change sign-in password</button>
           {showPasswordSetup && <form className="space-y-2" onSubmit={e=>{e.preventDefault();handlePasswordAction('save');}}>
             <label className="block text-sm">New password (12–72 characters)<input type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} className="block w-full rounded border p-2"/></label>
-            <button disabled={passwordBusy} className="rounded bg-indigo-600 px-3 py-2 text-white text-sm">Save password</button>
+            <button disabled={passwordBusy} className="rounded bg-indigo-700 px-3 py-2 text-white text-sm">Save password</button>
             {passwordStatus && <p role="status" className="text-sm">{passwordStatus}</p>}
           </form>}
         </div>}
         {rosterLoadError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{rosterLoadError}</div>}
+        {/* KPI Strip */}
+        <div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-widest text-indigo-700">Mobility workspace</p><h2 className="text-2xl font-bold tracking-tight text-slate-900">Compliance overview</h2><p className="text-sm text-slate-600">Review screening alerts and prioritize employee cases for professional verification.</p></div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white p-5">
+            <div className="flex items-center justify-between text-slate-500">
+              <span className="text-xs font-medium uppercase">Tracked Roster</span>
+              <Users className="h-4 w-4 text-indigo-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900">{employees.length}<span className="ml-2 text-sm font-medium text-slate-600">employees</span></p>
+            <p className="mt-1 text-xs text-slate-500">Across 7 modeled host options; legal review required</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-5">
+            <div className="flex items-center justify-between text-amber-800">
+              <span className="text-xs font-medium uppercase">Compliance Escalations</span>
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.cliffCount}<span className="ml-2 text-sm font-medium">alerts</span></p>
+            <p className="mt-1 text-xs text-amber-800">Critical or internal escalation alerts across compliance tracks</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-rose-600 bg-white p-5">
+            <div className="flex items-center justify-between text-rose-800">
+              <span className="text-xs font-medium uppercase">Employer PE Exposure</span>
+              <ShieldAlert className="h-4 w-4 text-rose-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-rose-950">{kpis.peHighCount}<span className="ml-2 text-sm font-medium">flagged</span></p>
+            <p className="mt-1 text-xs text-rose-800">Employer PE policy alerts; includes jurisdiction review</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-5">
+            <div className="flex items-center justify-between text-amber-800">
+              <span className="text-xs font-medium uppercase">Individual Tax Residency</span>
+              <ShieldAlert className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.taxHighCount}<span className="ml-2 text-sm font-medium">flagged</span></p>
+            <p className="mt-1 text-xs text-amber-800">Individual tax review alerts; not a residency determination</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-5">
+            <div className="flex items-center justify-between text-emerald-800">
+              <span className="text-xs font-medium uppercase">Illustrative EOR Cost Difference</span>
+              <DollarSign className="h-4 w-4 text-emerald-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-emerald-950">
+              ${kpis.totalAnnualSavings.toLocaleString()}/yr
+            </p>
+            <p className="mt-1 text-xs text-emerald-800">
+              {kpis.graduateCount} feasibility reviews; savings are illustrative
+            </p>
+          </div>
+        </div>
+
         {/* Dynamic ROI Marketing Callout */}
-        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 p-6 text-white shadow-xl">
+        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-1">
               <span className="rounded-full bg-indigo-500/30 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-200">
@@ -802,59 +855,6 @@ const generateAiBrief = async (employee) => {
           </div>
         </div>
 
-        {/* KPI Strip */}
-        <div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-widest text-indigo-700">Mobility workspace</p><h2 className="text-2xl font-bold tracking-tight text-slate-900">Compliance overview</h2><p className="text-sm text-slate-600">Review screening alerts and prioritize employee cases for professional verification.</p></div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-medium uppercase">Tracked Roster</span>
-              <Users className="h-4 w-4 text-indigo-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">{employees.length} Employees</p>
-            <p className="mt-1 text-xs text-slate-500">Across 7 modeled host options; legal review required</p>
-          </div>
-
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-            <div className="flex items-center justify-between text-amber-800">
-              <span className="text-xs font-medium uppercase">Compliance Escalations</span>
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.cliffCount} Approaching Limit</p>
-            <p className="mt-1 text-xs text-amber-800">Critical or internal escalation alerts across compliance tracks</p>
-          </div>
-
-          <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-5">
-            <div className="flex items-center justify-between text-rose-800">
-              <span className="text-xs font-medium uppercase">Employer PE Exposure</span>
-              <ShieldAlert className="h-4 w-4 text-rose-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-rose-950">{kpis.peHighCount} Elevated / Critical</p>
-            <p className="mt-1 text-xs text-rose-800">Employer PE policy alerts; includes jurisdiction review</p>
-          </div>
-
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-            <div className="flex items-center justify-between text-amber-800">
-              <span className="text-xs font-medium uppercase">Individual Tax Residency</span>
-              <ShieldAlert className="h-4 w-4 text-amber-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.taxHighCount} Elevated / Critical</p>
-            <p className="mt-1 text-xs text-amber-800">Individual tax review alerts; not a residency determination</p>
-          </div>
-
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
-            <div className="flex items-center justify-between text-emerald-800">
-              <span className="text-xs font-medium uppercase">Illustrative EOR Cost Difference</span>
-              <DollarSign className="h-4 w-4 text-emerald-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-emerald-950">
-              ${kpis.totalAnnualSavings.toLocaleString()}/yr
-            </p>
-            <p className="mt-1 text-xs text-emerald-800">
-              {kpis.graduateCount} feasibility reviews; savings are illustrative
-            </p>
-          </div>
-        </div>
-
         {/* Controls & Filters */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -871,7 +871,7 @@ const generateAiBrief = async (employee) => {
                 aria-pressed={filterMode === tab.id}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   filterMode === tab.id
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-indigo-700 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -912,7 +912,7 @@ const generateAiBrief = async (employee) => {
                 });
                 setShowEmpForm(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
             >
               <Plus className="h-4 w-4" /> Add Employee ({employees.length}/50)
             </button>
@@ -1022,7 +1022,7 @@ const generateAiBrief = async (employee) => {
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
             >
               {editingEmpId ? 'Save Changes' : 'Save to Roster'}
             </button>
@@ -1070,7 +1070,7 @@ const generateAiBrief = async (employee) => {
                       <div className="mt-1 max-w-[11rem] text-[11px] text-slate-600">{emp.ssInfo.form}</div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className="inline-flex rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white">
+                      <span className="inline-flex rounded-lg bg-indigo-700 px-2.5 py-1 text-xs font-semibold text-white">
                         {emp.recommendation}
                       </span>
                       {emp.complianceActions.length > 1 && <ul className="mt-2 space-y-1 text-xs text-slate-700">{emp.complianceActions.slice(1).map(a => <li key={a.risk}>{a.text}</li>)}</ul>}
@@ -1078,7 +1078,7 @@ const generateAiBrief = async (employee) => {
                     <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex flex-col items-end gap-2">
                         <div className="inline-flex items-center gap-2">
-                          <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                          <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
                             {loadingId === emp.id ? 'Analyzing...' : 'Screening Brief'}
                           </button>
                           <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
@@ -1265,7 +1265,7 @@ const generateAiBrief = async (employee) => {
               />
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
               >
                 <CheckCircle2 className="h-4 w-4" /> Send Magic Link
               </button>
