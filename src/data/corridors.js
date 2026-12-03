@@ -161,9 +161,14 @@ const ACTIONS = {
 };
 
 export function evaluatePillars(emp) {
-  const home = emp.homeCountry === 'Canada' ? 'Canada' : 'United States';
-  const host = HOST[emp.hostRegion] ? emp.hostRegion : HOSTS[0];
-  const days = Number(emp.daysUsed) || 0;
+  const rawDays = emp?.daysUsed;
+  const days = Number(rawDays);
+  if (!HOMES.includes(emp?.homeCountry) || !HOSTS.includes(emp?.hostRegion) || rawDays === null || rawDays === undefined || String(rawDays).trim() === '' || !Number.isSafeInteger(days) || days < 0 || !['number','string'].includes(typeof rawDays)) {
+    const review = { level:'WATCH', days:null, limit:null, watchAt:null, criticalAt:null, conf:'verify', reviewRequired:true, lastVerified:LAST_VERIFIED, milestones:[], rule:'Input verification required', detail:'Missing or invalid home country, host region or travel days.', action:'Correct the employee inputs before relying on screening results.' };
+    return Object.fromEntries(PILLARS.map(p => [p, {...review, pillar:p, title:PILLAR_TITLES[p], ...(p==='pe'?{subRisks:{pe:{...review},taxResidency:{...review}}}:{})}]));
+  }
+  const home = emp.homeCountry;
+  const host = emp.hostRegion;
   const out = {};
   PILLARS.forEach((p) => {
     const c = pillarCell(home, host, p, { role: emp.role, cert: emp.certificateStatus || 'Not filed', visaAuthorizedDays: emp.visaAuthorizedDays, visaExtensionStatus: emp.visaExtensionStatus, visaExtendedDays: emp.visaExtendedDays });
