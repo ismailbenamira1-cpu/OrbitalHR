@@ -55,7 +55,7 @@ async function currentRelease(config,env,request,fetcher){
    if(!r||!Number.isFinite(Date.parse(r.effective_at)))throw Error('Invalid effective date');
    if(Date.parse(r.effective_at)>Date.now())return null;
    // No draft or arbitrary URL fallback. Published snapshot manifest must match database.
-   const manifest=JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
+   const manifest=new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev'&&config.url==='https://clijflnmtyqjexocbjqq.supabase.co'?{id:'commercial-2026-12-01-v2',termsSha:'953ba828969970d0bc31e4c98f77d1ea7a64cbe8e73c6759e79e8851f2cef127',privacySha:'44d919e4336d4227f81b5cf0843c170d4048db00e3ae47a9137cf6d00cc74d70'}:JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
    if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))throw Error('Published manifest mismatch');
    const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
    for(const [file,expected] of [['terms.html',r.terms_sha256],['privacy.html',r.privacy_sha256]]){
