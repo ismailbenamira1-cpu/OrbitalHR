@@ -47,6 +47,26 @@ try {
   await page.getByRole('button',{name:'Roster screening'}).click();
   await page.getByText('Sign In to Save Your Roster').waitFor();
   await page.getByRole('button',{name:'Close',exact:true}).click();
+  // UX regression: search, keyboard selection and responsive viewport containment.
+  const search=page.getByRole('searchbox',{name:'Search roster'});
+  await search.fill('Regression Thailand');
+  assert.equal(await page.getByRole('region',{name:'Employee risk register'}).getByRole('row').count(),2);
+  await row.getByRole('button',{name:'Regression Thailand',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading',{name:'Regression Thailand',exact:true}).waitFor();
+  await search.fill('no-such-employee-ux-test');
+  await page.getByText('No employees match this view.',{exact:false}).waitFor();
+  await search.fill('');
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:850});
+    await page.getByRole('heading',{name:'Compliance overview',exact:true}).waitFor();
+    const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth}));
+    assert.ok(dimensions.body<=dimensions.viewport+1, 'Unexpected page overflow at '+width+': '+JSON.stringify(dimensions));
+    await page.getByRole('button',{name:'Company Login'}).click();
+    await page.getByRole('dialog',{name:'Sign in to save your roster'}).waitFor();
+    await page.getByRole('button',{name:'Close',exact:true}).click();
+  }
+  console.log('UX smoke passed: search, keyboard selection, empty state and 1440/768/390/320px viewport containment');
   assert.deepEqual(errors,[]);
   console.log('Browser smoke passed: matrix, add/edit, extension, CSV, guest login gate, no uncaught errors');
 } finally { await browser.close(); }
