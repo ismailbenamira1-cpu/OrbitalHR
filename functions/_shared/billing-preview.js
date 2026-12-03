@@ -23,13 +23,15 @@ export async function authenticatePreview(request, config, fetcher = fetch) {
 }
 export async function activateTrial(config, userId, fetcher = fetch) {
   const headers = { apikey: config.service, 'Content-Type': 'application/json' };
+  // Legacy JWT keys require explicit bearer authorization for the REST role.
+  if(config.url==='https://clijflnmtyqjexocbjqq.supabase.co' && /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(config.service)) headers.Authorization='Bearer '+config.service;
   const base = config.url + '/rest/v1/billing_accounts';
   const insert = await fetcher(base + '?on_conflict=user_id', { method:'POST', headers:{...headers, Prefer:'resolution=ignore-duplicates,return=minimal'}, body:JSON.stringify({user_id:userId}), signal:AbortSignal.timeout(7500) });
-  if (!insert.ok) throw Error('activation failed');
+  if (!insert.ok) throw Error('T04-'+insert.status);
   const res = await fetcher(base + '?user_id=eq.' + encodeURIComponent(userId) + '&select=trial_started_at,trial_ends_at,subscription_status,paid_through,billing_hold', {headers, signal:AbortSignal.timeout(7500)});
-  if (!res.ok) throw Error('lookup failed');
+  if (!res.ok) throw Error('T05-'+res.status);
   const rows = await res.json();
-  if (!Array.isArray(rows) || rows.length !== 1) throw Error('account missing');
+  if (!Array.isArray(rows) || rows.length !== 1) throw Error('T06');
   return {...rows[0], entitlement:billingEntitlement(rows[0])};
 }
 // Fixed diagnostic codes only; never return environment values or credentials.
@@ -61,7 +63,7 @@ export async function handleTrial(request, env, fetcher = fetch) {
     }
     stage='T03';
     return apiReply(await activateTrial(config,id,fetcher));
-  } catch { return apiReply({error:new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev'?'Billing temporarily unavailable [G5-'+stage+']':'Billing temporarily unavailable'},503); }
+  } catch (error) { if(stage==='T03' && /^T(?:04|05)-[1-5][0-9]{2}$|^T06$/.test(error?.message||'')) stage=error.message; return apiReply({error:new URL(request.url).origin==='https://gate5-transactional-checkout.orbitalhr.pages.dev'?'Billing temporarily unavailable [G5-'+stage+']':'Billing temporarily unavailable'},503); }
 }
 
 // Production is opt-in and must never use the staging database.
