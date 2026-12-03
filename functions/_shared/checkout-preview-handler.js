@@ -55,6 +55,21 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  }
  if(!Number.isFinite(Date.parse(a.created_at))||Date.now()-Date.parse(a.created_at)>=20*3600000) return apiReply({error:'Existing checkout requires reconciliation'},409);
  let customer=a.bound_customer_id;
+ if(!live&&!customer){
+ const lookup=await fetcher(config.url+'/rest/v1/billing_accounts?select=stripe_customer_id&user_id=eq.'+encodeURIComponent(user),{headers:{apikey:config.service,...(config.url===STAGING&&/^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(config.service)?{Authorization:'Bearer '+config.service}:{})},signal:AbortSignal.timeout(7500)});
+ if(!lookup.ok)throw Error('Customer lookup failed');
+ const rows=await lookup.json();
+ if(!Array.isArray(rows)||rows.length!==1)throw Error('Customer lookup invalid');
+ if(rows[0].stripe_customer_id){
+ const id=rows[0].stripe_customer_id;
+ if(!/^cus_[A-Za-z0-9]+$/.test(id))throw Error('Invalid stored customer');
+ const response=await fetcher('https://api.stripe.com/v1/customers/'+id,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('Stored customer verification failed');
+ const c=await response.json();
+ if(c.deleted||c.id!==id||c.livemode!==false||c.metadata?.orbital_user_id!==user)throw Error('Stored customer ownership mismatch');
+ customer=id;
+ }
+ }
  if(!customer){
  const form=new URLSearchParams({'metadata[orbital_user_id]':user});
  const r=await fetcher('https://api.stripe.com/v1/customers',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'orbital-customer-'+a.attempt_id},body:form.toString(),signal:AbortSignal.timeout(10000)});
