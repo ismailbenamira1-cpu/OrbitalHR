@@ -683,13 +683,13 @@ const generateAiBrief = async (employee) => {
 
           <form
             onSubmit={handleLeadSubmit}
-            className="lg:col-span-5 rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm space-y-3"
+            className="lg:col-span-5 rounded-2xl border border-white/20 bg-white/10 p-5 sm:p-6 backdrop-blur-sm space-y-4"
           >
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <Building2 className="h-4 w-4 text-indigo-300" />
               Request Early Access & Country Screening
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
                 type="email"
                 required
@@ -732,11 +732,11 @@ const generateAiBrief = async (employee) => {
             <button
               type="submit"
               disabled={leadBusy || (!!turnstileSiteKey && !turnstileToken)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
             >
               Get Early Access <ArrowRight className="h-4 w-4" />
             </button>
-            {leadMessage && <p className="text-xs text-emerald-300">{leadMessage}</p>}
+            {leadMessage && <p role="status" className="rounded-lg border border-white/20 bg-slate-900/70 p-3 text-sm text-slate-100">{leadMessage}</p>}
           </form>
         </div>
       </section>
@@ -1247,8 +1247,8 @@ const generateAiBrief = async (employee) => {
 
       {/* Supabase Magic Link Login Modal */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4">
+          <div role="dialog" aria-label="Sign in to save your roster" className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">Sign In to Save Your Roster</h2>
               <button onClick={() => setShowAuthModal(false)} className="text-sm text-slate-400 hover:text-slate-700">
@@ -1280,7 +1280,7 @@ const generateAiBrief = async (employee) => {
               <button type="button" disabled={passwordBusy||!authEmail} onClick={()=>handlePasswordAction('reset')} className="text-sm text-indigo-700">Forgot password?</button>
               {passwordStatus && <p role="status" className="text-sm">{passwordStatus}</p>}
             </form>}
-            {authStatus && <p className="text-xs font-medium text-indigo-700">{authStatus}</p>}
+            {authStatus && <p role="status" className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">{authStatus}</p>}
           </div>
         </div>
       )}
