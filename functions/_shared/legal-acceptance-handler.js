@@ -14,14 +14,14 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(!b||typeof b!=='object'||Array.isArray(b))return apiReply({error:'Invalid request'},400);
   if(b.action==='release')return apiReply({release:await currentRelease(config,env,request,fetcher)});
   if(b.action==='onboarding'){
-   const checks=await Promise.all(['has_current_legal_acceptance','has_current_dpa_execution'].map(async name=>{
+   const checks=await Promise.all(['has_current_legal_acceptance','has_current_dpa_execution',...(live?['has_operator_clearance']:[])].map(async name=>{
     const res=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
     if(!res.ok)throw Error('Onboarding verification unavailable');
     const value=await res.json();
     if(typeof value!=='boolean')throw Error('Invalid onboarding response');
     return value;
    }));
-   return apiReply({legalAccepted:checks[0],dpaExecuted:checks[1],legalReady:checks.every(v=>v===true)});
+   return apiReply({legalAccepted:checks[0],dpaExecuted:checks[1],...(live?{operatorCleared:checks[2]}:{}),legalReady:checks.every(v=>v===true)});
   }
   let name,args;
   if(b.action==='status'){
