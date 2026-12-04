@@ -97,8 +97,8 @@ const LEVEL_STYLE = {
 
 function LevelBadge({ level }) {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${LEVEL_STYLE[level] || LEVEL_STYLE.OK}`}>
-      {level === 'BREACH' ? 'ESCALATE' : level}
+    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${LEVEL_STYLE[level] || LEVEL_STYLE.WATCH}`}>
+      {level === 'BREACH' ? 'ESCALATE' : LEVEL_STYLE[level] ? level : 'REVIEW'}
     </span>
   );
 }
@@ -109,7 +109,7 @@ function ConfidenceBadge({ conf }) {
 }
 
 function PillarMeter({ p }) {
-  if (p.reviewRequired) return <div className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900"><strong>{p.pillar === 'visa' ? 'Authorised stay review required' : 'Country-specific review required'}</strong><p>{p.action}</p></div>;
+  if (p.reviewRequired) return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-amber-900"><strong>{p.pillar === 'visa' ? 'Authorised stay review required' : 'Country-specific review required'}</strong><p>{p.action}</p></div>;
   return (
     <div className="mt-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
       <div className="flex items-center justify-between">
@@ -139,7 +139,7 @@ function MatrixPanel() {
           <button
             key={h}
             onClick={() => setHome(h)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${home === h ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${home === h ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'}`}
           >
             Home: {h}
           </button>
@@ -238,7 +238,7 @@ function CopilotPanel({ session, onSignIn }) {
     return (
       <button
         onClick={() => session ? setOpen(true) : onSignIn()}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700"
+        className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-indigo-800"
       >
         <MessageSquare className="h-4 w-4" /> Roster screening
       </button>
@@ -246,31 +246,32 @@ function CopilotPanel({ session, onSignIn }) {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex h-[min(42rem,calc(100vh-3rem))] w-[min(38rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-      <div className="flex items-center justify-between bg-indigo-600 px-4 py-3 text-white">
-        <span className="text-sm font-semibold">Roster screening</span>
-        <button onClick={() => setOpen(false)} aria-label="Close copilot">
+    <div role="region" aria-label="Roster screening assistant" className="fixed bottom-4 right-4 z-50 flex h-[min(42rem,calc(100dvh-2rem))] w-[min(38rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex items-center justify-between gap-3 bg-slate-900 px-5 py-4 text-white">
+        <div className="flex items-center gap-3"><span className="rounded-xl bg-indigo-700 p-2.5"><MessageSquare className="h-5 w-5" /></span><div><h2 className="text-base font-semibold">Roster screening</h2><p className="text-xs text-slate-300">Structured compliance overview</p></div></div>
+        <button onClick={() => setOpen(false)} aria-label="Close copilot" className="rounded-lg p-2 hover:bg-slate-700">
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 text-sm">
+      <div role="log" aria-label="Screening conversation" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4 text-sm">
         {messages.map((m, i) => (
           <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
             <div
               className={
-                'max-w-[95%] whitespace-pre-wrap break-words leading-relaxed rounded-xl px-4 py-3 ' +
-                (m.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800')
+                'min-w-0 max-w-[95%] whitespace-pre-wrap break-words leading-relaxed rounded-xl px-4 py-3 ' +
+                (m.role === 'user' ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-800 shadow-sm')
               }
             >
+              <p className={`mb-2 text-xs font-semibold ${m.role === 'user' ? 'text-indigo-100' : 'text-indigo-800'}`}>{m.role === 'user' ? 'Your request' : 'OrbitalHR screening'}</p>
               {m.content}
             </div>
           </div>
         ))}
-        {busy && <div className="text-xs text-slate-400">Generating screening…</div>}
+        {busy && <div role="status" className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-800"><Clock className="h-4 w-4 animate-pulse motion-reduce:animate-none"/>Generating screening…</div>}
         <div ref={endRef} />
       </div>
-      <div className="border-t border-slate-200 p-3">
-        <button type="button" onClick={send} disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Generate roster overview</button>
+      <div className="border-t border-slate-200 bg-white p-4">
+        <button type="button" onClick={send} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"><FileCheck2 className="h-4 w-4"/>{busy ? 'Generating overview…' : 'Generate roster overview'}</button>
         <p className="mt-2 text-xs text-slate-500">Reports use OrbitalHR screening rules, not external AI. Screening is not legal advice.</p>
       </div>
     </div>
@@ -279,8 +280,11 @@ function CopilotPanel({ session, onSignIn }) {
 
 export default function App() {
   const [session, setSession] = useState(null);
+  const commercialRoster = true;
+  const [onboarding,setOnboarding] = useState(null);
+  const rosterReady = !!session?.access_token && onboarding?.token === session.access_token && onboarding.ready === true;
   const [authEmail, setAuthEmail] = useState('');
-  const passwordPreview = import.meta.env.VITE_BILLING_PREVIEW_ENABLED === 'true' && import.meta.env.VITE_SUPABASE_URL === 'https://clijflnmtyqjexocbjqq.supabase.co';
+  const passwordPreview = false;
   const [authPassword,setAuthPassword]=useState('');
   const [passwordStatus,setPasswordStatus]=useState('');
   const [passwordBusy,setPasswordBusy]=useState(false);
@@ -292,10 +296,24 @@ export default function App() {
   const [employees, setEmployees] = useState(DEFAULT_EMPLOYEES);
   const [selectedId, setSelectedId] = useState(DEFAULT_EMPLOYEES[0].id);
   const [filterMode, setFilterMode] = useState('ALL');
+  const [rosterSearch, setRosterSearch] = useState('');
   const [eorFee, setEorFee] = useState(599);
   const [orbitalFee, setOrbitalFee] = useState(55);
 
   const [showEmpForm, setShowEmpForm] = useState(false);
+
+  useEffect(()=>{
+    if (!commercialRoster || !session?.access_token) return;
+    setOnboarding(null);
+    const controller = new AbortController();
+    const token = session.access_token;
+    fetch('/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'onboarding'}),signal:controller.signal})
+      .then(async res=>{if(!res.ok)throw Error('Verification unavailable');return res.json();})
+      .then(data=>{if(!controller.signal.aborted)setOnboarding({token,ready:data.legalReady===true&&data.legalAccepted===true&&data.dpaExecuted===true});})
+      .catch(()=>{if(!controller.signal.aborted)setOnboarding({token,ready:false});});
+    return ()=>controller.abort();
+  },[commercialRoster,session?.access_token,showEmpForm]);
+
   const [editingEmpId, setEditingEmpId] = useState(null);
   const [empForm, setEmpForm] = useState({
     name: '',
@@ -484,6 +502,7 @@ export default function App() {
 
   async function handleSaveEmployee(e) {
     e.preventDefault();
+    if (session?.user && !rosterReady) { alert('Commercial onboarding must be verified before saving employee records.'); return; }
     if (!empForm.name.trim()) return;
     if (!editingEmpId && employees.length >= 50) { alert('The roster limit is 50 employees. Edit or remove an existing record before adding another.'); return; }
     const visaFields = { visa_authorized_days: empForm.visaAuthorizedDays || null, visa_extension_status: empForm.visaExtensionStatus || 'Not approved', visa_extended_days: empForm.visaExtendedDays || null };
@@ -603,12 +622,12 @@ const generateAiBrief = async (employee) => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-100 text-slate-900">
       {/* Top Navbar */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-700 text-white font-bold">
               OH
             </div>
             <div>
@@ -622,7 +641,7 @@ const generateAiBrief = async (employee) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
                 isSupabaseConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
@@ -651,7 +670,7 @@ const generateAiBrief = async (employee) => {
             ) : (
               <button
                 onClick={() => setShowAuthModal(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-800"
               >
                 <LogIn className="h-4 w-4" />
                 Company Login
@@ -662,13 +681,13 @@ const generateAiBrief = async (employee) => {
       </header>
 
       {/* Hero + Early Access Lead Capture */}
-      <section className="border-b border-slate-200 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-12 lg:items-center">
+      <section className="border-b border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:py-14 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
               Built for 50–500 Employee US & Canadian Companies
             </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
               Screen cross-border mobility risks before making HR decisions.
             </h1>
             <p className="text-base text-slate-300 max-w-2xl">
@@ -681,18 +700,18 @@ const generateAiBrief = async (employee) => {
 
           <form
             onSubmit={handleLeadSubmit}
-            className="lg:col-span-5 rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm space-y-3"
+            className="lg:col-span-5 rounded-2xl border border-white/20 bg-white/10 p-5 sm:p-6 backdrop-blur-sm space-y-4"
           >
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <Building2 className="h-4 w-4 text-indigo-300" />
               Request Early Access & Country Screening
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
                 type="email"
                 required
                 maxLength={254}
-                placeholder="Work email (CFO / HR)"
+                aria-label="Work email" autoComplete="email" placeholder="Work email (CFO / HR)"
                 value={leadForm.work_email}
                 onChange={(e) => setLeadForm({ ...leadForm, work_email: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder-slate-400"
@@ -701,13 +720,13 @@ const generateAiBrief = async (employee) => {
                 type="text"
                 required
                 maxLength={120}
-                placeholder="Company name"
+                aria-label="Company name" autoComplete="organization" placeholder="Company name"
                 value={leadForm.company_name}
                 onChange={(e) => setLeadForm({ ...leadForm, company_name: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder-slate-400"
               />
               <select
-                value={leadForm.company_size}
+                aria-label="Company size" value={leadForm.company_size}
                 onChange={(e) => setLeadForm({ ...leadForm, company_size: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white"
               >
@@ -719,7 +738,7 @@ const generateAiBrief = async (employee) => {
               <input
                 type="text"
                 maxLength={200}
-                placeholder="Host countries (e.g. UK, India)"
+                aria-label="Host countries" placeholder="Host countries (e.g. UK, India)"
                 value={leadForm.target_countries}
                 onChange={(e) => setLeadForm({ ...leadForm, target_countries: e.target.value })}
                 className="rounded-lg border border-white/20 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder-slate-400"
@@ -730,11 +749,11 @@ const generateAiBrief = async (employee) => {
             <button
               type="submit"
               disabled={leadBusy || (!!turnstileSiteKey && !turnstileToken)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
             >
               Get Early Access <ArrowRight className="h-4 w-4" />
             </button>
-            {leadMessage && <p className="text-xs text-emerald-300">{leadMessage}</p>}
+            {leadMessage && <p role="status" className="rounded-lg border border-white/20 bg-slate-900/70 p-3 text-sm text-slate-100">{leadMessage}</p>}
           </form>
         </div>
       </section>
@@ -762,20 +781,73 @@ const generateAiBrief = async (employee) => {
       </div>
 
       {/* Main Workspace */}
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
         {session?.access_token && window.location.origin==='https://orbitalhr.pages.dev' && <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>}
         <BillingPanel session={session} />
         {passwordPreview && session?.user?.email_confirmed_at && <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
           <button type="button" className="text-sm font-semibold text-indigo-700" onClick={()=>{setShowPasswordSetup(v=>!v);setAuthPassword('');setPasswordStatus('');}}>Set or change sign-in password</button>
           {showPasswordSetup && <form className="space-y-2" onSubmit={e=>{e.preventDefault();handlePasswordAction('save');}}>
             <label className="block text-sm">New password (12–72 characters)<input type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} className="block w-full rounded border p-2"/></label>
-            <button disabled={passwordBusy} className="rounded bg-indigo-600 px-3 py-2 text-white text-sm">Save password</button>
+            <button disabled={passwordBusy} className="rounded bg-indigo-700 px-3 py-2 text-white text-sm">Save password</button>
             {passwordStatus && <p role="status" className="text-sm">{passwordStatus}</p>}
           </form>}
         </div>}
         {rosterLoadError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{rosterLoadError}</div>}
+        {/* KPI Strip */}
+        <div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-widest text-indigo-700">Mobility workspace</p><h2 className="text-2xl font-bold tracking-tight text-slate-900">Compliance overview</h2><p className="text-sm text-slate-600">Review screening alerts and prioritize employee cases for professional verification.</p></div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white p-5">
+            <div className="flex items-center justify-between text-slate-500">
+              <span className="text-xs font-medium uppercase">Tracked Roster</span>
+              <Users className="h-4 w-4 text-indigo-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-slate-900">{employees.length}<span className="ml-2 text-sm font-medium text-slate-600">employees</span></p>
+            <p className="mt-1 text-xs text-slate-500">Across 7 modeled host options; legal review required</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-5">
+            <div className="flex items-center justify-between text-amber-800">
+              <span className="text-xs font-medium uppercase">Compliance Escalations</span>
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.cliffCount}<span className="ml-2 text-sm font-medium">alerts</span></p>
+            <p className="mt-1 text-xs text-amber-800">Critical or internal escalation alerts across compliance tracks</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-rose-600 bg-white p-5">
+            <div className="flex items-center justify-between text-rose-800">
+              <span className="text-xs font-medium uppercase">Employer PE Exposure</span>
+              <ShieldAlert className="h-4 w-4 text-rose-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-rose-950">{kpis.peHighCount}<span className="ml-2 text-sm font-medium">flagged</span></p>
+            <p className="mt-1 text-xs text-rose-800">Employer PE policy alerts; includes jurisdiction review</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-5">
+            <div className="flex items-center justify-between text-amber-800">
+              <span className="text-xs font-medium uppercase">Individual Tax Residency</span>
+              <ShieldAlert className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.taxHighCount}<span className="ml-2 text-sm font-medium">flagged</span></p>
+            <p className="mt-1 text-xs text-amber-800">Individual tax review alerts; not a residency determination</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-5">
+            <div className="flex items-center justify-between text-emerald-800">
+              <span className="text-xs font-medium uppercase">Illustrative EOR Cost Difference</span>
+              <DollarSign className="h-4 w-4 text-emerald-600" />
+            </div>
+            <p className="mt-2 text-2xl font-bold text-emerald-950">
+              ${kpis.totalAnnualSavings.toLocaleString()}/yr
+            </p>
+            <p className="mt-1 text-xs text-emerald-800">
+              {kpis.graduateCount} feasibility reviews; savings are illustrative
+            </p>
+          </div>
+        </div>
+
         {/* Dynamic ROI Marketing Callout */}
-        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 p-6 text-white shadow-xl">
+        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-1">
               <span className="rounded-full bg-indigo-500/30 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-200">
@@ -802,58 +874,6 @@ const generateAiBrief = async (employee) => {
           </div>
         </div>
 
-        {/* KPI Strip */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-medium uppercase">Tracked Roster</span>
-              <Users className="h-4 w-4 text-indigo-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-slate-900">{employees.length} Employees</p>
-            <p className="mt-1 text-xs text-slate-500">Across 7 modeled host options; legal review required</p>
-          </div>
-
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-            <div className="flex items-center justify-between text-amber-800">
-              <span className="text-xs font-medium uppercase">Compliance Escalations</span>
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.cliffCount} Approaching Limit</p>
-            <p className="mt-1 text-xs text-amber-800">Critical or internal escalation alerts across compliance tracks</p>
-          </div>
-
-          <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-5">
-            <div className="flex items-center justify-between text-rose-800">
-              <span className="text-xs font-medium uppercase">Employer PE Exposure</span>
-              <ShieldAlert className="h-4 w-4 text-rose-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-rose-950">{kpis.peHighCount} Elevated / Critical</p>
-            <p className="mt-1 text-xs text-rose-800">Employer PE policy alerts; includes jurisdiction review</p>
-          </div>
-
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-            <div className="flex items-center justify-between text-amber-800">
-              <span className="text-xs font-medium uppercase">Individual Tax Residency</span>
-              <ShieldAlert className="h-4 w-4 text-amber-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-amber-950">{kpis.taxHighCount} Elevated / Critical</p>
-            <p className="mt-1 text-xs text-amber-800">Individual tax review alerts; not a residency determination</p>
-          </div>
-
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
-            <div className="flex items-center justify-between text-emerald-800">
-              <span className="text-xs font-medium uppercase">Illustrative EOR Cost Difference</span>
-              <DollarSign className="h-4 w-4 text-emerald-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-emerald-950">
-              ${kpis.totalAnnualSavings.toLocaleString()}/yr
-            </p>
-            <p className="mt-1 text-xs text-emerald-800">
-              {kpis.graduateCount} feasibility reviews; savings are illustrative
-            </p>
-          </div>
-        </div>
-
         {/* Controls & Filters */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -867,9 +887,10 @@ const generateAiBrief = async (employee) => {
               <button
                 key={tab.id}
                 onClick={() => setFilterMode(tab.id)}
+                aria-pressed={filterMode === tab.id}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   filterMode === tab.id
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-indigo-700 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -910,7 +931,7 @@ const generateAiBrief = async (employee) => {
                 });
                 setShowEmpForm(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
             >
               <Plus className="h-4 w-4" /> Add Employee ({employees.length}/50)
             </button>
@@ -936,7 +957,7 @@ const generateAiBrief = async (employee) => {
               </button>
             </div>
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-              Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires the remaining privacy, contract, retention and provider reviews.
+              {session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification. Do not enter real employee data yet. Free text and travel details may still identify people.' : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <input
@@ -1020,7 +1041,8 @@ const generateAiBrief = async (employee) => {
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              disabled={!!session?.user && !rosterReady}
+              className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
             >
               {editingEmpId ? 'Save Changes' : 'Save to Roster'}
             </button>
@@ -1028,8 +1050,9 @@ const generateAiBrief = async (employee) => {
         )}
 
         {/* Live Employee Risk Matrix Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div className="space-y-1"><h2 className="text-xl font-bold tracking-tight text-slate-900">Employee risk register</h2><p className="text-sm text-slate-600">Select an employee to inspect their screening details. On smaller screens, scroll the table horizontally.</p></div><label className="text-xs font-semibold text-slate-700">Search roster<input type="search" value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)} placeholder="Name, home or destination" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal sm:w-64"/></label></div>
+        <div role="region" aria-label="Employee risk register" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="min-w-[960px] w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Employee & Home</th>
@@ -1042,10 +1065,10 @@ const generateAiBrief = async (employee) => {
               </tr>
             </thead>
          <tbody className="divide-y divide-slate-200">
-                {filteredEmployees.map((emp) => (
+                {filteredEmployees.filter(emp => [emp.name,emp.homeCountry,emp.hostRegion].some(v=>String(v??'').toLowerCase().includes(rosterSearch.trim().toLowerCase()))).map((emp) => (
                   <tr key={emp.id} onClick={() => setSelectedId(emp.id)} className={`cursor-pointer transition ${selectedEmployee?.id === emp.id ? 'bg-indigo-50/60' : 'hover:bg-slate-50'}`}>
                     <td className="px-4 py-3.5">
-                      <div className="font-semibold text-slate-900">{emp.name}</div>
+                      <button type="button" aria-pressed={selectedEmployee?.id === emp.id} onClick={()=>setSelectedId(emp.id)} className="text-left font-semibold text-indigo-800 hover:underline">{emp.name}</button>
                       <div className="text-xs text-slate-500">{emp.homeCountry} · {emp.role}</div>
                     </td>
                     <td className="px-4 py-3.5 font-medium text-slate-800">{emp.hostRegion}</td>
@@ -1067,7 +1090,7 @@ const generateAiBrief = async (employee) => {
                       <div className="mt-1 max-w-[11rem] text-[11px] text-slate-600">{emp.ssInfo.form}</div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className="inline-flex rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white">
+                      <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800">
                         {emp.recommendation}
                       </span>
                       {emp.complianceActions.length > 1 && <ul className="mt-2 space-y-1 text-xs text-slate-700">{emp.complianceActions.slice(1).map(a => <li key={a.risk}>{a.text}</li>)}</ul>}
@@ -1075,19 +1098,19 @@ const generateAiBrief = async (employee) => {
                     <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex flex-col items-end gap-2">
                         <div className="inline-flex items-center gap-2">
-                          <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                          <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
                             {loadingId === emp.id ? 'Analyzing...' : 'Screening Brief'}
                           </button>
-                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit">
+                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
                             <Edit3 className="h-4 w-4" />
                           </button>
-                          <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-rose-600" title="Remove">
+                          <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-rose-600" title="Remove" aria-label={`Remove ${emp.name}`}>
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
 
                         {aiSummaries[emp.id] && (
-                          <div className="w-[min(38rem,calc(100vw-3rem))] max-h-[34rem] overflow-auto text-left p-4 bg-indigo-50/95 border border-indigo-200 rounded-lg text-sm leading-relaxed text-slate-700 whitespace-pre-wrap break-words shadow-lg">
+                          <div className="w-[min(38rem,calc(100vw-3rem))] max-h-[34rem] overflow-auto text-left p-5 bg-white border border-slate-200 rounded-xl text-sm leading-relaxed text-slate-800 whitespace-pre-wrap break-words shadow-sm">
                             <strong className="text-indigo-900 block mb-2 font-semibold">Employee Screening Brief:</strong>
                             <p>{aiSummaries[emp.id]}</p>
                           </div>
@@ -1096,13 +1119,15 @@ const generateAiBrief = async (employee) => {
                     </td>
                   </tr>
                 ))}
+                {!filteredEmployees.some(emp=>[emp.name,emp.homeCountry,emp.hostRegion].some(v=>String(v??'').toLowerCase().includes(rosterSearch.trim().toLowerCase()))) && <tr><td colSpan={7} className="px-6 py-10 text-center text-sm text-slate-600">No employees match this view. Try another search or filter.</td></tr>}
               </tbody>
             </table>
           </div>
 
         {/* Selected Employee Deep-Dive Compliance Inspector */}
         {selectedEmployee && (
-          <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:grid-cols-3">
+            <div className="border-b border-slate-200 pb-4 lg:col-span-3"><p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">Employee screening details</p><h2 className="mt-1 text-xl font-bold text-slate-900">{selectedEmployee.name}</h2><p className="text-sm text-slate-600">{selectedEmployee.homeCountry} → {selectedEmployee.hostRegion} · {selectedEmployee.daysUsed} days recorded</p></div>
             <div className="space-y-2 border-b border-slate-100 pb-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
               <div className="flex items-center gap-2 text-xs font-bold uppercase text-indigo-600">
                 <Globe className="h-4 w-4" /> Pillar 6: Visa & Right-to-Work Tracking
@@ -1113,13 +1138,13 @@ const generateAiBrief = async (employee) => {
             </div>
 
             <div className="space-y-2 border-b border-slate-100 pb-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase text-rose-600">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
                 <ShieldAlert className="h-4 w-4" /> Pillar 2: Employer PE & Individual Tax Screening
               </div>
               <p className="text-sm font-semibold text-slate-900">{selectedEmployee.rule.taxRuleShort}</p>
               {selectedEmployee.rule.regionalPlaceholder && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><strong>{selectedEmployee.rule.jurisdictionNotice}</strong>{Object.entries(selectedEmployee.rule.countryReview).map(([country, note]) => <p key={country} className="mt-1"><strong>{country}:</strong> {note}</p>)}</div>}
               <div className="grid gap-2">
-                <div className="rounded-lg bg-rose-50 p-2.5">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-xs text-rose-900">PE / employer-presence risk</strong>
                     <LevelBadge level={selectedEmployee.peLevel} />
@@ -1129,7 +1154,7 @@ const generateAiBrief = async (employee) => {
                     {selectedEmployee.pillars.pe.reviewRequired ? 'No regional PE threshold' : `Orbital PE policy threshold: ${selectedEmployee.pillars.pe.subRisks?.pe?.limit || selectedEmployee.pillars.pe.limit} days`}
                   </p>
                 </div>
-                <div className="rounded-lg bg-amber-50 p-2.5">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-xs text-amber-900">Individual tax-residency risk</strong>
                     <LevelBadge level={selectedEmployee.taxResidencyLevel} />
@@ -1153,7 +1178,7 @@ const generateAiBrief = async (employee) => {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase text-emerald-700">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
                 <FileCheck2 className="h-4 w-4" /> Pillar 1: Social-Security & Certificate Screening
               </div>
               <p className="text-sm font-semibold text-slate-900">{selectedEmployee.ssInfo.form}</p>
@@ -1240,8 +1265,8 @@ const generateAiBrief = async (employee) => {
 
       {/* Supabase Magic Link Login Modal */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4">
+          <div role="dialog" aria-label="Sign in to save your roster" className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">Sign In to Save Your Roster</h2>
               <button onClick={() => setShowAuthModal(false)} className="text-sm text-slate-400 hover:text-slate-700">
@@ -1255,14 +1280,14 @@ const generateAiBrief = async (employee) => {
               <input
                 type="email"
                 required
-                placeholder="you@company.com"
+                aria-label="Work email for sign in" autoComplete="email" placeholder="you@company.com"
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
               >
                 <CheckCircle2 className="h-4 w-4" /> Send Magic Link
               </button>
@@ -1273,7 +1298,7 @@ const generateAiBrief = async (employee) => {
               <button type="button" disabled={passwordBusy||!authEmail} onClick={()=>handlePasswordAction('reset')} className="text-sm text-indigo-700">Forgot password?</button>
               {passwordStatus && <p role="status" className="text-sm">{passwordStatus}</p>}
             </form>}
-            {authStatus && <p className="text-xs font-medium text-indigo-700">{authStatus}</p>}
+            {authStatus && <p role="status" className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">{authStatus}</p>}
           </div>
         </div>
       )}

@@ -22,7 +22,7 @@ function BillingAccount({session}){
  try{
  if(kind==='offer'){setAccepted(false);setOffer(await call('offer'));}
  else {
- const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:'founding-12-standard-v1'}:{});
+ const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:live||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'?'commercial-screening-v2':'founding-12-standard-v1'}:{});
  const url=new URL(data.url);
  if(url.origin!==(kind==='checkout'?'https://checkout.stripe.com':'https://billing.stripe.com')||url.username||url.password)throw Error('Invalid billing link');
  window.location.assign(url.href);
