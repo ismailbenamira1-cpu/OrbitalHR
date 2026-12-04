@@ -90,7 +90,7 @@ if (!home.response) {
   note('/api/early-access rejects missing human challenge',invalidChallenge.response?.status===400,'status '+(invalidChallenge.response?.status??invalidChallenge.error));
   // No auth token: the Gemini diagnostics endpoint must remain unavailable to visitors.
   const health=await probe('/api/ai-diagnostic');
-  note('/api/ai-diagnostic requires authentication',health.response?.status===401,'status '+(health.response?.status??health.error));
+  note('/api/ai-diagnostic retired',health.response?.status===410,'status '+(health.response?.status??health.error));
   console.log(JSON.stringify({verdict,checks:rows},null,2));
   if(verdict!=='PASS')process.exitCode=1;
 }
