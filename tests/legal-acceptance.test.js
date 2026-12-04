@@ -114,10 +114,18 @@ test('checkout legal gate rejects missing or unavailable evidence before allocat
    if(url.endsWith('/has_current_dpa_execution'))return json(dpa,dpa===null?503:200);
    return m.fetcher(url,opts);
   };
-  const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({plan:'founding',accepted:true,termsVersion:'founding-12-standard-v1'})});
+  const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({plan:'founding',accepted:true,termsVersion:'commercial-screening-v2'})});
   const response=await handleCheckout(request,{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic'},fetcher);
   assert.equal(response.status,status);
-  assert.equal(calls.some(u=>u.includes('prepare_allocated_attempt')||u.includes('api.stripe.com')),false);
+  assert.equal(calls.some(u=>u.includes('prepare_allocated_attempt')||u.includes('prepare_legal_checkout')||u.includes('api.stripe.com')),false);
   assert.equal(calls.some(u=>u.endsWith('/has_current_legal_acceptance')),true);
  }
+});
+
+test('commercial checkout rejects obsolete acceptance before allocation',async()=>{
+ const m=mock();
+ const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({plan:'founding',accepted:true,termsVersion:'founding-12-standard-v1'})});
+ const response=await handleCheckout(request,{...env,BILLING_CHECKOUT_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_synthetic'},m.fetcher);
+ assert.equal(response.status,400);
+ assert.equal(m.calls.some(c=>c.url.includes('/rpc/')||c.url.includes('api.stripe.com')),false);
 });
