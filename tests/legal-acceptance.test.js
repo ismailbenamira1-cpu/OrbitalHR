@@ -129,3 +129,16 @@ test('commercial checkout rejects obsolete acceptance before allocation',async()
  assert.equal(response.status,400);
  assert.equal(m.calls.some(c=>c.url.includes('/rpc/')||c.url.includes('api.stripe.com')),false);
 });
+
+test('production onboarding requires explicit operator clearance and fails closed',async()=>{
+ const prod='https://orbitalhr.pages.dev', db='https://icqxruzjlnykxvpgzoyh.supabase.co';
+ const production={...env,SUPABASE_URL:db,VITE_SUPABASE_URL:db,BILLING_PRODUCTION_SUPABASE_URL:db,BILLING_PRODUCTION_ANON_KEY:'anon',BILLING_PRODUCTION_SERVICE_ROLE_KEY:'service',LEGAL_ACCEPTANCE_PRODUCTION_ENABLED:'true'};
+ for(const clearance of [true,false,null,{}]){
+ const m=mock();
+ const fetcher=async(u,o)=>u.endsWith('/has_operator_clearance')?json(clearance,clearance===null?503:200):m.fetcher(u,o);
+ const response=await handleLegalAcceptance(req({action:'onboarding'},prod),production,fetcher);
+ if(typeof clearance!=='boolean'){assert.equal(response.status,503);continue;}
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{legalAccepted:true,dpaExecuted:true,operatorCleared:clearance,legalReady:clearance});
+ }
+});
