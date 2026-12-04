@@ -8,6 +8,7 @@ export async function createAllocatedCheckout(attempt,key,fetcher=fetch,now=Date
  if(!attempt || !Object.hasOwn(prices,attempt.plan) || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(attempt.attemptId||'') || attempt.state!=='reserved' || attempt.sessionId || attempt.subscriptionId) throw Error('Invalid allocated attempt');
  const created=Date.parse(attempt.createdAt);
  if(!Number.isFinite(now)||!Number.isFinite(created)||now<created||now-created>=20*3600000) throw Error('Attempt requires reconciliation');
+ if(live&&attempt.plan==='founding') throw Error('Founding renewal protection required');
  const price=await (live?verifyLiveBillingPrice:verifyBillingPrice)(attempt.plan,key,fetcher);
  const form=checkoutForm(attempt);
  form.set('line_items[0][price]',price.id);
@@ -28,6 +29,7 @@ export async function resumeAllocatedCheckout(attempt,key,fetcher=fetch,now=Date
  const prices=live?LIVE_BILLING_PRICES:BILLING_PRICES;
  const sessionPattern=live?/^cs_live_[A-Za-z0-9]+$/:/^cs_test_[A-Za-z0-9]+$/;
  if(!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')||attempt.state!=='reserved'||!Object.hasOwn(prices,attempt.plan)||!sessionPattern.test(attempt.sessionId||'')||!/^cus_[A-Za-z0-9]+$/.test(attempt.customerId||'')) throw Error('Invalid recovery binding');
+ if(live&&attempt.plan==='founding') throw Error('Founding renewal protection required');
  const r=await fetcher('https://api.stripe.com/v1/checkout/sessions/'+attempt.sessionId,{headers:{Authorization:'Bearer '+key,'Stripe-Version':'2024-10-28.acacia'},signal:AbortSignal.timeout(10000)});
  if(!r.ok) throw Error('Recovery unavailable');
  const s=await r.json();
