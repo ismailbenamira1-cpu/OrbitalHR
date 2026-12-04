@@ -280,6 +280,9 @@ function CopilotPanel({ session, onSignIn }) {
 
 export default function App() {
   const [session, setSession] = useState(null);
+  const commercialRoster = true;
+  const [onboarding,setOnboarding] = useState(null);
+  const rosterReady = !!session?.access_token && onboarding?.token === session.access_token && onboarding.ready === true;
   const [authEmail, setAuthEmail] = useState('');
   const passwordPreview = false;
   const [authPassword,setAuthPassword]=useState('');
@@ -298,6 +301,18 @@ export default function App() {
   const [orbitalFee, setOrbitalFee] = useState(55);
 
   const [showEmpForm, setShowEmpForm] = useState(false);
+
+  useEffect(()=>{
+    if (!commercialRoster || !session?.access_token) return;
+    setOnboarding(null);
+    const controller = new AbortController();
+    const token = session.access_token;
+    fetch('/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'onboarding'}),signal:controller.signal})
+      .then(async res=>{if(!res.ok)throw Error('Verification unavailable');return res.json();})
+      .then(data=>{if(!controller.signal.aborted)setOnboarding({token,ready:data.legalReady===true&&data.legalAccepted===true&&data.dpaExecuted===true});})
+      .catch(()=>{if(!controller.signal.aborted)setOnboarding({token,ready:false});});
+    return ()=>controller.abort();
+  },[commercialRoster,session?.access_token,showEmpForm]);
 
   const [editingEmpId, setEditingEmpId] = useState(null);
   const [empForm, setEmpForm] = useState({
@@ -487,6 +502,7 @@ export default function App() {
 
   async function handleSaveEmployee(e) {
     e.preventDefault();
+    if (session?.user && !rosterReady) { alert('Commercial onboarding must be verified before saving employee records.'); return; }
     if (!empForm.name.trim()) return;
     if (!editingEmpId && employees.length >= 50) { alert('The roster limit is 50 employees. Edit or remove an existing record before adding another.'); return; }
     const visaFields = { visa_authorized_days: empForm.visaAuthorizedDays || null, visa_extension_status: empForm.visaExtensionStatus || 'Not approved', visa_extended_days: empForm.visaExtendedDays || null };
@@ -941,7 +957,7 @@ const generateAiBrief = async (employee) => {
               </button>
             </div>
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-              Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires the remaining privacy, contract, retention and provider reviews.
+              {session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification. Do not enter real employee data yet.' : 'Pre-launch evaluation: use fictional employee records only. Real employee data requires explicit operational clearance.'}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <input
@@ -1025,6 +1041,7 @@ const generateAiBrief = async (employee) => {
             </div>
             <button
               type="submit"
+              disabled={!!session?.user && !rosterReady}
               className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
             >
               {editingEmpId ? 'Save Changes' : 'Save to Roster'}
