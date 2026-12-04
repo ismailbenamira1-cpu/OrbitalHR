@@ -957,7 +957,7 @@ const generateAiBrief = async (employee) => {
               </button>
             </div>
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-              {session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification. Do not enter real employee data yet.' : 'Pre-launch evaluation: use fictional employee records only. Real employee data requires explicit operational clearance.'}
+              {session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification. Do not enter real employee data yet. Free text and travel details may still identify people.' : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <input
