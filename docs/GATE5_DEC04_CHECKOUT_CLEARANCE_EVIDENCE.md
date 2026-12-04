@@ -1,0 +1,2 @@
+# Production checkout clearance — Dec 4
+Rollback rehearsal passed: legal and DPA prerequisites asserted, missing clearance denied with Legal readiness required, exact clearance returned expected organization, revocation denied with same error. No Stripe call or permanent customer approval. This tests lock_checkout_readiness, not full payment or concurrent revocation. Live checkout hard block retained.
