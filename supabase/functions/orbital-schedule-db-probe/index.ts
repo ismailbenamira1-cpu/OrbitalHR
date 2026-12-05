@@ -21,10 +21,10 @@ Deno.serve(async(req)=>{
  const result=await sql.begin(async tx=>{
  await tx`set local role orbital_schedule_caller`;
  await tx`select set_config('request.jwt.claim.sub', ${user.id}, true)`;
- const [r]=await tx`select current_user='orbital_schedule_caller' as caller_ok,current_setting('request.jwt.claim.sub',true)=${user.id} as identity_ok,not has_column_privilege(current_user,'public.billing_accounts','stripe_customer_id','UPDATE') as direct_write_denied,has_function_privilege(current_user,'billing_schedule_private.caller_consent(uuid,uuid,text,text,text)','EXECUTE') as gateway_allowed`;
+ const [r]=await tx`select current_user='orbital_schedule_caller' as caller_ok,current_setting('request.jwt.claim.sub',true)=${user.id} as identity_ok,not has_column_privilege(current_user,'public.billing_accounts','stripe_customer_id','UPDATE') as direct_write_denied,has_function_privilege(current_user,'billing_schedule_private.caller_consent(uuid,uuid,text,text,text)','EXECUTE') as gateway_allowed,session_user='orbital_schedule_server' as session_ok,has_function_privilege(current_user,'billing_schedule_private.caller_claim_creation(uuid,uuid)','EXECUTE') as claim_allowed,not billing_schedule_private.caller_claim_creation(${user.id}::uuid,pg_catalog.gen_random_uuid()) as unknown_claim_denied,not has_table_privilege(current_user,'billing_schedule_private.schedule_creation_claims','INSERT') as claim_direct_denied`;
  return r;
  });
- return Object.keys(result).length===4&&Object.values(result).every(v=>v===true)?reply(200,{verified:true}):reply(503,{error:'Verification failed'});
+ return Object.keys(result).length===8&&Object.values(result).every(v=>v===true)?reply(200,{verified:true}):reply(503,{error:'Verification failed'});
  }finally{await sql.end({timeout:5});}
  }catch{return reply(503,{error:'Verification unavailable'});}
 });
