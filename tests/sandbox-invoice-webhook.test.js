@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac,webcrypto} from 'node:crypto';
+import {verifySandboxInvoiceEvent} from '../supabase/functions/_shared/sandbox-invoice-webhook.js';
+const secret='whsec_synthetic',now=1800000000000,t=now/1000;
+const event={id:'evt_test',livemode:false,type:'invoice.paid',data:{object:{object:'invoice',id:'in_test'}}};
+const sign=(raw,time=t)=>'t='+time+',v1='+createHmac('sha256',secret).update(time+'.'+raw).digest('hex');
+const verify=(raw,signature=sign(raw))=>verifySandboxInvoiceEvent({raw,signature,secret,now,cryptoImpl:webcrypto});
+test('valid signature yields identifiers only',async()=>assert.deepEqual(await verify(JSON.stringify(event)),{eventId:'evt_test',invoiceId:'in_test'}));
+test('tampered body and stale signature rejected',async()=>{const raw=JSON.stringify(event);await assert.rejects(verify(raw+' ',sign(raw)));await assert.rejects(verify(raw,sign(raw,t-301)));});
+test('live event rejected and unsupported event ignored',async()=>{await assert.rejects(verify(JSON.stringify({...event,livemode:true})));assert.equal(await verify(JSON.stringify({...event,type:'invoice_payment.paid'})),null);});
