@@ -15,6 +15,7 @@ export function restrictedScheduleGateway(sql, userId) {
   consent:({attemptId,version,hash,priceId})=>run(tx=>tx`select billing_schedule_private.caller_consent(${userId}::uuid,${attemptId}::uuid,${version},${hash},${priceId}) as ok`),
   customer:({attemptId,customerId,origin})=>run(tx=>tx`select billing_schedule_private.caller_customer(${userId}::uuid,${attemptId}::uuid,${customerId},${origin}) as ok`),
   setup:({attemptId,customerId,setupSessionId,setupIntentId,paymentMethodId,start,end})=>run(tx=>tx`select billing_schedule_private.caller_setup(${userId}::uuid,${attemptId}::uuid,${customerId},${setupSessionId},${setupIntentId},${paymentMethodId},pg_catalog.to_timestamp(${start}::double precision),pg_catalog.to_timestamp(${end}::double precision)) as ok`),
+  claimCreation:({attemptId})=>run(tx=>tx`select billing_schedule_private.caller_claim_creation(${userId}::uuid,${attemptId}::uuid) as ok`),
   schedule:({attemptId,scheduleId,subscriptionId})=>run(tx=>tx`select billing_schedule_private.caller_schedule(${userId}::uuid,${attemptId}::uuid,${scheduleId},${subscriptionId}) as ok`)
  });
 }
