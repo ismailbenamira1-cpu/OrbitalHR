@@ -35,6 +35,13 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
   retrieveSession:session=>request('checkout/sessions/'+id(session,/^cs_test_[A-Za-z0-9]+$/)),
   retrieveIntent:intent=>request('setup_intents/'+id(intent,/^seti_[A-Za-z0-9]+$/)),
   retrieveMethod:method=>request('payment_methods/'+id(method,/^pm_[A-Za-z0-9]+$/)),
+  listCustomerSchedules:async customer=>{
+   const response=await fetchImpl('https://api.stripe.com/v1/subscription_schedules?'+new URLSearchParams({customer:id(customer,/^cus_[A-Za-z0-9]+$/),limit:'100'}),{headers:{Authorization:'Bearer '+secret,'Stripe-Version':'2025-06-30.basil'},signal:AbortSignal.timeout(15000),redirect:'error'});
+   if(!response.ok)throw Error('Schedule discovery unavailable');
+   const value=await response.json();
+   if(value.object!=='list'||value.has_more!==false||!Array.isArray(value.data)||value.data.some(s=>s.livemode!==false||s.customer!==customer))throw Error('Manual schedule reconciliation required');
+   return value.data;
+  },
   cancelSchedule:schedule=>request('subscription_schedules/'+id(schedule,/^sub_sched_[A-Za-z0-9]+$/)+'/cancel',{method:'POST',body:'invoice_now=false&prorate=false',headers:{'Content-Type':'application/x-www-form-urlencoded'}}),
   retrieveSchedule:schedule=>request('subscription_schedules/'+id(schedule,/^sub_sched_[A-Za-z0-9]+$/)),
   retrieveSubscription:subscription=>request('subscriptions/'+id(subscription,/^sub_[A-Za-z0-9]+$/))
