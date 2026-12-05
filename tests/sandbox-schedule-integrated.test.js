@@ -13,12 +13,12 @@ function fixture(){
  const calls=[],objects={'checkout/sessions/cs_test_x':session,'setup_intents/seti_x':intent,'payment_methods/pm_x':method,'subscription_schedules':schedule,'subscription_schedules/sub_sched_x':schedule,'subscriptions/sub_x':subscription};
  const transport=sandboxScheduleTransport({secret:'sk_test_x',fetchImpl:async(url,opts)=>{const path=url.split('/v1/')[1];calls.push(path);return {ok:true,json:async()=>objects[path]};}});
  const gateway={setup:async()=>{calls.push('setup binding');return true;},schedule:async()=>{calls.push('schedule binding');return true;}};
- const args={attempt:{userId,attemptId,customerId,setupSessionId,plan:'founding',state:'reserved'},evidence:{userId,attemptId,customerId,setupSessionId,setupIntentId,paymentMethodId,priceId,start,end,recurringConsent:true},priceId,start,end,transport,gateway,createSchedule:transport.createSchedule,enabled:true,liveCheckoutEnabled:false};
+ const args={attempt:{userId,attemptId,customerId,setupSessionId,plan:'founding',state:'reserved'},evidence:{userId,attemptId,customerId,setupSessionId,setupIntentId,paymentMethodId,priceId,start,end,recurringConsent:true},priceId,start,end,transport,gateway,claimCreation:async()=>{calls.push('creation claim');return true;},createSchedule:transport.createSchedule,enabled:true,liveCheckoutEnabled:false};
  return {args,calls,objects};
 }
 test('integrated mocked sandbox orchestration verifies before binding',async()=>{
  const f=fixture();assert.deepEqual(await orchestrateSandboxSchedule(f.args),{scheduleId:'sub_sched_x',subscriptionId:'sub_x'});
- assert.deepEqual(f.calls,['checkout/sessions/cs_test_x','setup_intents/seti_x','payment_methods/pm_x','setup binding','subscription_schedules','subscription_schedules/sub_sched_x','subscriptions/sub_x','schedule binding']);
+ assert.deepEqual(f.calls,['checkout/sessions/cs_test_x','setup_intents/seti_x','payment_methods/pm_x','setup binding','creation claim','subscription_schedules','subscription_schedules/sub_sched_x','subscriptions/sub_x','schedule binding']);
 });
 test('setup denial prevents Stripe creation',async()=>{
  const f=fixture();f.args.gateway.setup=async()=>false;
@@ -34,3 +34,6 @@ test('creation timeout prevents binding and does not retry automatically',async(
  const f=fixture();let attempts=0;f.args.createSchedule=async()=>{attempts++;throw Error('timeout');};
  await assert.rejects(orchestrateSandboxSchedule(f.args),/timeout/);assert.equal(attempts,1);assert.ok(!f.calls.includes('schedule binding'));
 });
+
+test('durable claim denial prevents external creation',async()=>{const f=fixture();f.args.claimCreation=async()=>false;await assert.rejects(orchestrateSandboxSchedule(f.args),/claim requires reconciliation/);assert.ok(!f.calls.includes('subscription_schedules'));});
+test('missing durable claim fails closed',async()=>{const f=fixture();delete f.args.claimCreation;await assert.rejects(orchestrateSandboxSchedule(f.args),/claim requires reconciliation/);assert.ok(!f.calls.includes('subscription_schedules'));});
