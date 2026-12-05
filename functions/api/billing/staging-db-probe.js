@@ -1,12 +1,13 @@
-import {apiReply} from '../../_shared/security.js';
-import {previewConfig,authenticatePreview} from '../../_shared/billing-preview.js';
+import {apiReply,verifySameOrigin} from '../../_shared/security.js';
+import {authenticatePreview} from '../../_shared/billing-preview.js';
 import {withStagingScheduleDb} from '../../_shared/staging-schedule-db.js';
 
 export async function onRequestPost({request,env}) {
-  if (new URL(request.url).origin === 'https://orbitalhr.pages.dev' ||
+  if (new URL(request.url).origin !== 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev' || !verifySameOrigin(request) ||
       env.BILLING_SCHEDULE_DB_TEST_ENABLED !== 'true') return apiReply({error:'Unavailable'},404);
   try {
-    const config=previewConfig(env,request);
+    const url='https://clijflnmtyqjexocbjqq.supabase.co';
+    const config=env.BILLING_STAGING_SUPABASE_URL===url && env.SUPABASE_URL===url && env.VITE_SUPABASE_URL===url && env.BILLING_STAGING_ANON_KEY ? {url,anon:env.BILLING_STAGING_ANON_KEY} : null;
     if(!config) return apiReply({error:'Unavailable'},503);
     const user=await authenticatePreview(request,config);
     if(!user) return apiReply({error:'Verified sign-in required'},401);
