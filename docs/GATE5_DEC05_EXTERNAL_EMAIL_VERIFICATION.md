@@ -1,0 +1,2 @@
+# Production authentication — December 5
+Founder confirmed production magic-link delivery and successful login using another email address. Functional alternate-recipient test passed on founder-reported evidence. No independent browser observation, broad deliverability guarantee, or supplier contractual clearance. Separate provider security and privacy checks remain pending. No live checkout activation.
