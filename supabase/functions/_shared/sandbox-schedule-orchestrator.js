@@ -3,7 +3,7 @@
 // Creation is intentionally injected; no production transport or entitlement mutation.
 import {buildFoundingScheduleRequest} from '../../../functions/_shared/founding-schedule-request.js';
 import {validateFoundingSchedule} from '../../../functions/_shared/founding-schedule-validation.js';
-export async function orchestrateSandboxSchedule({attempt,evidence,priceId,start,end,transport,gateway,createSchedule,enabled=false,liveCheckoutEnabled=true}){
+export async function orchestrateSandboxSchedule({attempt,evidence,priceId,start,end,transport,gateway,claimCreation,createSchedule,enabled=false,liveCheckoutEnabled=true}){
  if(enabled!==true||liveCheckoutEnabled!==false)throw Error('Sandbox schedule disabled');
  if(!attempt||!evidence||attempt.userId!==evidence.userId||attempt.attemptId!==evidence.attemptId)throw Error('Persisted attempt evidence required');
  const session=await transport.retrieveSession(attempt.setupSessionId);
@@ -11,6 +11,7 @@ export async function orchestrateSandboxSchedule({attempt,evidence,priceId,start
  const paymentMethod=await transport.retrieveMethod(intent.payment_method);
  const request=buildFoundingScheduleRequest({attempt,session,intent,paymentMethod,evidence,priceId,start,end,live:false});
  if(await gateway.setup({attemptId:attempt.attemptId,customerId:attempt.customerId,setupSessionId:session.id,setupIntentId:intent.id,paymentMethodId:paymentMethod.id,start,end})!==true)throw Error('Setup binding rejected');
+ if(typeof claimCreation!=='function'||await claimCreation({attemptId:attempt.attemptId,userId:attempt.userId})!==true)throw Error('Schedule creation claim requires reconciliation');
  const created=await createSchedule(request);
  if(created?.livemode!==false||!/^sub_sched_[A-Za-z0-9]+$/.test(created.id||''))throw Error('Schedule creation requires reconciliation');
  const schedule=await transport.retrieveSchedule(created.id);
