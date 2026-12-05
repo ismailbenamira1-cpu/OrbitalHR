@@ -1,0 +1,12 @@
+begin;
+create role orbital_schedule_executor nologin nobypassrls;
+grant orbital_schedule_executor to postgres with set true;
+grant usage on schema billing_schedule_private to orbital_schedule_executor;
+create function billing_schedule_private.executor_identity() returns uuid language sql security invoker set search_path='' return auth.uid();
+revoke all on function billing_schedule_private.executor_identity() from public,anon,authenticated,service_role;
+grant execute on function billing_schedule_private.executor_identity() to orbital_schedule_executor;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+set local role orbital_schedule_executor;
+select billing_schedule_private.executor_identity()='11111111-1111-4111-8111-111111111111'::uuid as identity_verified;
+reset role;
+rollback;
