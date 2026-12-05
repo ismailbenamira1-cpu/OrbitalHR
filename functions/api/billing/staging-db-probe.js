@@ -23,5 +23,5 @@ export async function onRequestPost({request,env}) {
     });
     if(!result || !Object.values(result).every(v=>v===true)) return apiReply({error:'Verification failed'},503);
     return apiReply({verified:true});
-  } catch (error) { const allowed=['CONNECT_TIMEOUT','CONNECTION_CLOSED','CONNECTION_ENDED','ECONNREFUSED','ENOTFOUND','ETIMEDOUT','28P01','42501','28000','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID']; const code=allowed.includes(error?.code)?error.code:'UNCLASSIFIED'; return apiReply({error:'Verification unavailable',stage,code},503); }
+  } catch (error) { const allowed=['PROBE_FLAG','LIVE_FLAG','PASSWORD_MISSING','STAGING_URL','IDENTITY_FORMAT','ERR_NOT_IMPLEMENTED','ERR_INVALID_ARG_TYPE','ERR_SSL_WRONG_VERSION_NUMBER','ERR_TLS_CERT_ALTNAME_INVALID','CONNECT_TIMEOUT','CONNECTION_CLOSED','CONNECTION_ENDED','ECONNREFUSED','ENOTFOUND','ETIMEDOUT','28P01','42501','28000','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID']; const code=allowed.includes(error?.code)?error.code:'UNCLASSIFIED'; return apiReply({error:'Verification unavailable',stage,code},503); }
 }
