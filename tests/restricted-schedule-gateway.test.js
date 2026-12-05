@@ -11,6 +11,7 @@ const cases=[
  ['consent',{attemptId,version:'v1',hash:'hash',priceId:'price_test'},'caller_consent',[user,attemptId,'v1','hash','price_test']],
  ['customer',{attemptId,customerId:'cus_test',origin:'test'},'caller_customer',[user,attemptId,'cus_test','test']],
  ['setup',{attemptId,customerId:'cus_test',setupSessionId:'cs_test_x',setupIntentId:'seti_x',paymentMethodId:'pm_x',start:100,end:200},'caller_setup',[user,attemptId,'cus_test','cs_test_x','seti_x','pm_x',100,200]],
+ ['claimCreation',{attemptId},'caller_claim_creation',[user,attemptId]],
  ['schedule',{attemptId,scheduleId:'sub_sched_x',subscriptionId:'sub_x'},'caller_schedule',[user,attemptId,'sub_sched_x','sub_x']]
 ];
 for(const [method,args,name,values] of cases){
@@ -32,7 +33,7 @@ for(const [method,args,name,values] of cases){
  }
  });
 }
-test('restricted gateway rejects invalid identity and exposes only four operations',()=>{
+test('restricted gateway rejects invalid identity and exposes only five operations',()=>{
  const f=fixture();for(const id of ['',null,'not-a-uuid'])assert.throws(()=>restrictedScheduleGateway(f.sql,id),/identity/);
- const g=restrictedScheduleGateway(f.sql,user);assert.ok(Object.isFrozen(g));assert.deepEqual(Object.keys(g).sort(),['consent','customer','schedule','setup']);assert.equal(f.calls.length,0);
+ const g=restrictedScheduleGateway(f.sql,user);assert.ok(Object.isFrozen(g));assert.deepEqual(Object.keys(g).sort(),['claimCreation','consent','customer','schedule','setup']);assert.equal(f.calls.length,0);
 });
