@@ -18,3 +18,11 @@ async function run(overrides={}){
 test('Basil transport and evidence chain',async()=>assert.equal((await run()).chargeId,'ch_test'));
 test('multiple payments and live payment rejected',async()=>{await assert.rejects(run({'/v1/invoice_payments':{object:'list',has_more:false,data:[payment,payment]}}));await assert.rejects(run({'/v1/invoice_payments':{object:'list',has_more:false,data:[{...payment,livemode:true}]}}));});
 test('refunded charge and mismatched intent rejected',async()=>{await assert.rejects(run({'/v1/charges/ch_test':{...charge,amount_refunded:1}}));await assert.rejects(run({'/v1/charges/ch_test':{...charge,payment_intent:'pi_other'}}));});
+
+test('full initial flexible billing proration only',async()=>{
+ const initial={...line,parent:{...line.parent,subscription_item_details:{...line.parent.subscription_item_details,proration:true,proration_details:{credited_items:null}}}};
+ const paid={...invoice,amount_due:9900,total:9900,lines:{has_more:false,data:[initial]}};
+ const key='/v1/invoices/in_test';
+ assert.equal((await run({[key]:paid})).coverageStart,start);
+ for(const bad of [{...paid,billing_reason:'subscription_cycle'},{...paid,total:9800},{...paid,lines:{has_more:false,data:[{...initial,period:{start,end:start+30*86400}}]}}])await assert.rejects(run({[key]:bad}));
+});
