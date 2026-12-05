@@ -1,0 +1,20 @@
+// Internal server-only adapter. Never expose these methods as arbitrary HTTP actions.
+// Caller must derive identity from verified Auth and Stripe evidence from trusted retrieval.
+export function restrictedScheduleGateway(sql, userId) {
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId||''))throw Error('Verified identity required');
+ async function run(operation){
+  return sql.begin(async tx=>{
+   await tx`set local role orbital_schedule_caller`;
+   await tx`select set_config('request.jwt.claim.sub', ${userId}, true)`;
+   const rows=await operation(tx);
+   if(rows.length!==1||rows[0].ok!==true)throw Error('Billing gateway rejected operation');
+   return true;
+  });
+ }
+ return Object.freeze({
+  consent:({attemptId,version,hash,priceId})=>run(tx=>tx`select billing_schedule_private.caller_consent(${userId}::uuid,${attemptId}::uuid,${version},${hash},${priceId}) as ok`),
+  customer:({attemptId,customerId,origin})=>run(tx=>tx`select billing_schedule_private.caller_customer(${userId}::uuid,${attemptId}::uuid,${customerId},${origin}) as ok`),
+  setup:({attemptId,customerId,setupSessionId,setupIntentId,paymentMethodId,start,end})=>run(tx=>tx`select billing_schedule_private.caller_setup(${userId}::uuid,${attemptId}::uuid,${customerId},${setupSessionId},${setupIntentId},${paymentMethodId},pg_catalog.to_timestamp(${start}::double precision),pg_catalog.to_timestamp(${end}::double precision)) as ok`),
+  schedule:({attemptId,scheduleId,subscriptionId})=>run(tx=>tx`select billing_schedule_private.caller_schedule(${userId}::uuid,${attemptId}::uuid,${scheduleId},${subscriptionId}) as ok`)
+ });
+}
