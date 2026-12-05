@@ -11,6 +11,17 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
  }
  const id=(value,pattern)=>{if(!pattern.test(value||''))throw Error('Invalid Stripe identifier');return value;};
  return Object.freeze({
+  createSetupSession:async ({attemptId,userId,customerId})=>{
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+   if(!uuid.test(attemptId||'')||!uuid.test(userId||''))throw Error('Invalid setup identity');
+   id(customerId,/^cus_[A-Za-z0-9]+$/);
+   const origin='https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
+   const body=new URLSearchParams({mode:'setup',currency:'cad',customer:customerId,client_reference_id:userId,'payment_method_types[0]':'card','metadata[orbital_attempt_id]':attemptId,'metadata[orbital_plan]':'founding',success_url:origin+'/?setup_session={CHECKOUT_SESSION_ID}',cancel_url:origin+'/?setup_cancelled=1'});
+   const result=await request('checkout/sessions',{method:'POST',body:body.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'orbital-founding-setup-'+attemptId}});
+   if(!/^cs_test_[A-Za-z0-9]+$/.test(result.id||'')||result.mode!=='setup'||result.customer!==customerId||result.client_reference_id!==userId||result.metadata?.orbital_attempt_id!==attemptId||result.metadata?.orbital_plan!=='founding'||result.status!=='open'||result.subscription!==null||result.payment_intent!==null)throw Error('Setup session requires reconciliation');
+   const url=new URL(result.url);if(url.origin!=='https://checkout.stripe.com'||url.username||url.password)throw Error('Invalid checkout destination');
+   return {sessionId:result.id,url:url.href};
+  },
   createSchedule:({body,idempotencyKey})=>{
    if(typeof body!=='string'||!/^orbital-founding-schedule-[0-9a-f-]{36}$/i.test(idempotencyKey||''))throw Error('Invalid schedule request');
    const p=new URLSearchParams(body);
