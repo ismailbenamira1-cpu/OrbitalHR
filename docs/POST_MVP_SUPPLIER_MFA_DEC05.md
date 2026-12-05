@@ -1,0 +1,3 @@
+# Post-MVP backlog — supplier MFA verification
+
+December 5, 2026: founder requested deferral of comprehensive MFA verification across GitHub, Supabase, Cloudflare, Stripe, Brevo and Google Drive. Status: deferred, not verified or passed. This does not waive necessary account protection for privileged production access or sensitive backups, supplier contractual requirements, or incident response obligations. Before real customer data onboarding, resolve any material account security gaps. Post-MVP: audit MFA coverage, recovery methods and privileged access; record evidence privately. No production settings changed, no live checkout activation, no expenditure.
