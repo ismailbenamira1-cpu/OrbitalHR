@@ -2,6 +2,12 @@
 import {validateFoundingSetup} from './founding-setup-validation.js';
 export function buildFoundingScheduleRequest({attempt,session,intent,paymentMethod,evidence,priceId,start,end,live=false}){
  if(live!==false)throw Error('Sandbox only');
+ // Conservative UTC anniversary policy: ambiguous leap-day starts require review.
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0)throw Error('Invalid schedule duration');
+ const anniversary=new Date(start*1000);
+ if(!Number.isFinite(anniversary.getTime())||(anniversary.getUTCMonth()===1&&anniversary.getUTCDate()===29))throw Error('Schedule anniversary requires review');
+ anniversary.setUTCFullYear(anniversary.getUTCFullYear()+1);
+ if(anniversary.getTime()/1000!==end)throw Error('Invalid schedule duration');
  const setup=validateFoundingSetup({attempt,session,intent,paymentMethod});
  if(!evidence||evidence.attemptId!==attempt.attemptId||evidence.userId!==attempt.userId||evidence.recurringConsent!==true||!/^price_[A-Za-z0-9]+$/.test(priceId||'')||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||end<=start||evidence.start!==start||evidence.end!==end||evidence.priceId!==priceId)throw Error('Schedule evidence required');
  for(const key of Object.keys(setup))if(evidence[key]!==setup[key])throw Error('Schedule evidence mismatch');
