@@ -22,6 +22,16 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
    date.setUTCFullYear(date.getUTCFullYear()+1);if(date.getTime()/1000!==end)throw Error('Invalid schedule duration');
    return request('subscription_schedules',{method:'POST',body:p.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':idempotencyKey}});
   },
+  retrieveInvoice:invoice=>request('invoices/'+id(invoice,/^in_[A-Za-z0-9]+$/)),
+  listInvoicePayments:async invoice=>{
+   const response=await fetchImpl('https://api.stripe.com/v1/invoice_payments?'+new URLSearchParams({invoice:id(invoice,/^in_[A-Za-z0-9]+$/),limit:'2'}),{headers:{Authorization:'Bearer '+secret,'Stripe-Version':'2025-06-30.basil'},signal:AbortSignal.timeout(15000),redirect:'error'});
+   if(!response.ok)throw Error('Invoice payments unavailable');
+   const value=await response.json();
+   if(value.object!=='list'||!Array.isArray(value.data)||value.data.some(p=>p.livemode!==false))throw Error('Sandbox payment list required');
+   return value;
+  },
+  retrievePaymentIntent:intent=>request('payment_intents/'+id(intent,/^pi_[A-Za-z0-9]+$/)),
+  retrieveCharge:charge=>request('charges/'+id(charge,/^ch_[A-Za-z0-9]+$/)),
   retrieveSession:session=>request('checkout/sessions/'+id(session,/^cs_test_[A-Za-z0-9]+$/)),
   retrieveIntent:intent=>request('setup_intents/'+id(intent,/^seti_[A-Za-z0-9]+$/)),
   retrieveMethod:method=>request('payment_methods/'+id(method,/^pm_[A-Za-z0-9]+$/)),
