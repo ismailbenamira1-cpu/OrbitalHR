@@ -1,0 +1,2 @@
+# Stripe sandbox signature verification — 2026-12-05
+Founder supplied Stripe delivery evidence for evt_1UjOAVIEs4l1GGbers44FrW4, invoice.paid, Endive API, livemode false. HTTP 503 with signature_verified and reconciled false. Synthetic manual USD 2000 invoice is not eligible for founding entitlement. Signature-only mode deliberately returns retryable status. Actual subscription reconciliation remains unverified. Both activation flags remain false.
