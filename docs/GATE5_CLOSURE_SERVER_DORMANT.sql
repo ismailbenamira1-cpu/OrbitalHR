@@ -1,0 +1,1 @@
+begin; create role orbital_closure_server nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls; grant orbital_closure_executor to orbital_closure_server with inherit false, set true; commit;
