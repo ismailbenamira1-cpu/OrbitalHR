@@ -7,7 +7,7 @@ test('invalid signature never reaches transport or database',async()=>{let calls
 import {createHmac} from 'node:crypto';
 test('signed full initial invoice reconciles only against trusted binding',async()=>{
  const start=1796502486,end=1828038486,now=1796502701000,secret='whsec_test';
- const raw=JSON.stringify({id:'evt_test',livemode:false,type:'invoice.paid',data:{object:{id:'in_test'}}});
+ const raw=JSON.stringify({id:'evt_test',livemode:false,type:'invoice.paid',data:{object:{id:'in_test',object:'invoice'}}});
  const ts=now/1000,signature='t='+ts+',v1='+createHmac('sha256',secret).update(ts+'.'+raw).digest('hex');
  const line={id:'il_test',amount:9900,quantity:1,period:{start,end:1799180886},parent:{type:'subscription_item_details',subscription_item_details:{subscription:'sub_test',proration:true,proration_details:{credited_items:null}}},pricing:{type:'price_details',price_details:{price:'price_test'}}};
  const invoice={id:'in_test',livemode:false,status:'paid',amount_due:9900,total:9900,amount_paid:9900,amount_remaining:0,currency:'cad',customer:'cus_test',billing_reason:'subscription_create',parent:{type:'subscription_details',subscription_details:{subscription:'sub_test'}},lines:{has_more:false,data:[line]}};
