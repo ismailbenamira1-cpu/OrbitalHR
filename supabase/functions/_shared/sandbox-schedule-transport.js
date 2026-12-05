@@ -35,6 +35,7 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
   retrieveSession:session=>request('checkout/sessions/'+id(session,/^cs_test_[A-Za-z0-9]+$/)),
   retrieveIntent:intent=>request('setup_intents/'+id(intent,/^seti_[A-Za-z0-9]+$/)),
   retrieveMethod:method=>request('payment_methods/'+id(method,/^pm_[A-Za-z0-9]+$/)),
+  cancelSchedule:schedule=>request('subscription_schedules/'+id(schedule,/^sub_sched_[A-Za-z0-9]+$/)+'/cancel',{method:'POST',body:'invoice_now=false&prorate=false',headers:{'Content-Type':'application/x-www-form-urlencoded'}}),
   retrieveSchedule:schedule=>request('subscription_schedules/'+id(schedule,/^sub_sched_[A-Za-z0-9]+$/)),
   retrieveSubscription:subscription=>request('subscriptions/'+id(subscription,/^sub_[A-Za-z0-9]+$/))
  });
