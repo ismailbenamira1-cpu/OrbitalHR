@@ -1,0 +1,40 @@
+begin;
+create role orbital_schedule_executor nologin nobypassrls;
+grant orbital_schedule_executor to postgres with set true;
+grant usage on schema public,billing_schedule_private to orbital_schedule_executor;
+grant select,insert on public.founding_recurring_consents to orbital_schedule_executor;
+create policy executor_read on public.founding_recurring_consents for select to orbital_schedule_executor using(user_id=auth.uid());
+grant select on public.founding_reservations to orbital_schedule_executor;
+create policy executor_reservation_read on public.founding_reservations for select to orbital_schedule_executor using(user_id=auth.uid());
+create policy executor_insert on public.founding_recurring_consents for insert to orbital_schedule_executor with check(user_id=auth.uid() and exists(select 1 from public.founding_reservations r where r.attempt_id=founding_recurring_consents.attempt_id and r.user_id=founding_recurring_consents.user_id and r.checkout_path='schedule' and r.state='reserved'));
+do $$
+declare u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s int; z int;
+begin
+ select min(i),max(i) into s,z from generate_series(1,10) i where not exists(select 1 from public.founding_reservations f where f.slot=i);
+ insert into auth.users(id) values(u),(v);
+ insert into public.billing_accounts(user_id,offered_plan) values(u,'founding'),(v,'founding') on conflict(user_id) do update set offered_plan='founding';
+ insert into public.founding_reservations(slot,user_id,attempt_id,state,checkout_path) values(s,u,a,'reserved','schedule'),(z,v,b,'reserved','schedule');
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',u,'role','orbital_schedule_executor')::text,true);
+ perform set_config('test.own_attempt',a::text,true);
+ perform set_config('test.other_attempt',b::text,true);
+ perform set_config('test.other_user',v::text,true);
+end $$;
+set local role orbital_schedule_executor;
+do $$ begin
+ insert into public.founding_recurring_consents(attempt_id,user_id,consent_version,consent_sha256,price_id) values(current_setting('test.own_attempt')::uuid,current_setting('request.jwt.claim.sub')::uuid,'synthetic',repeat('a',64),'price_Test');
+ if (select count(*) from public.founding_recurring_consents)<>1 then raise exception 'Own write failed'; end if;
+ begin
+ insert into public.founding_recurring_consents(attempt_id,user_id,consent_version,consent_sha256,price_id) values(current_setting('test.other_attempt')::uuid,current_setting('test.other_user')::uuid,'synthetic',repeat('b',64),'price_Test');
+ raise exception 'Cross account write accepted';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+ insert into public.founding_recurring_consents(attempt_id,user_id,consent_version,consent_sha256,price_id) values(current_setting('test.other_attempt')::uuid,current_setting('request.jwt.claim.sub')::uuid,'synthetic',repeat('c',64),'price_Test');
+ raise exception 'Mismatched reservation accepted';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+select 'PASS' as scoped_write;
+reset role;
+rollback;
