@@ -9,7 +9,7 @@ export async function onRequestPost({request,env}) {
  if(!user)return apiReply({error:'Verified sign-in required'},401);
  const response=await fetch(url+'/functions/v1/orbital-schedule-db-probe',{method:'POST',headers:{Authorization:request.headers.get('Authorization'),apikey:env.BILLING_STAGING_ANON_KEY},signal:AbortSignal.timeout(30000)});
  const body=await response.json();
- if(response.ok&&body.verified===true)return apiReply({verified:true},200);
+ if(response.ok&&body.verified===true&&body.independentConnections===true&&body.contentionRejected===true&&body.lockReleased===true)return apiReply({verified:true,independentConnections:true,contentionRejected:true,lockReleased:true},200);
  const allowed=['Restricted credential not configured','Verification failed','Verification unavailable','Wrong project','Verified sign-in required','Unavailable'];
  return apiReply({error:allowed.includes(body.error)?body.error:'Edge verification unavailable',upstream_status:response.status},503);
  }catch{return apiReply({error:'Edge request unavailable'},503);}

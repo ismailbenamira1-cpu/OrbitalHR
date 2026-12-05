@@ -24,7 +24,18 @@ Deno.serve(async(req)=>{
  const [r]=await tx`select current_user='orbital_schedule_caller' as caller_ok,current_setting('request.jwt.claim.sub',true)=${user.id} as identity_ok,not has_column_privilege(current_user,'public.billing_accounts','stripe_customer_id','UPDATE') as direct_write_denied,has_function_privilege(current_user,'billing_schedule_private.caller_consent(uuid,uuid,text,text,text)','EXECUTE') as gateway_allowed,session_user='orbital_schedule_server' as session_ok,has_function_privilege(current_user,'billing_schedule_private.caller_claim_creation(uuid,uuid)','EXECUTE') as claim_allowed,not billing_schedule_private.caller_claim_creation(${user.id}::uuid,pg_catalog.gen_random_uuid()) as unknown_claim_denied,not has_table_privilege(current_user,'billing_schedule_private.schedule_creation_claims','INSERT') as claim_direct_denied`;
  return r;
  });
- return Object.keys(result).length===8&&Object.values(result).every(v=>v===true)?reply(200,{verified:true}):reply(503,{error:'Verification failed'});
+ if(Object.keys(result).length!==8||!Object.values(result).every(v=>v===true))return reply(503,{error:'Verification failed'});
+ const second=postgres({host:'aws-1-ca-central-1.pooler.supabase.com',port:6543,database:'postgres',username:'orbital_schedule_server.clijflnmtyqjexocbjqq',password,ssl:{rejectUnauthorized:true},prepare:false,max:1,connect_timeout:10,idle_timeout:5});
+ try{
+ const key=crypto.getRandomValues(new Int32Array(1))[0];
+ const contention=await sql.begin(async a=>{
+ const [first]=await a`select pg_backend_pid() as pid,pg_try_advisory_xact_lock(724108,${key}::integer) as acquired`;
+ const other=await second.begin(async b=>{const [v]=await b`select pg_backend_pid() as pid,pg_try_advisory_xact_lock(724108,${key}::integer) as acquired`;return v;});
+ return first.acquired===true&&other.acquired===false&&first.pid!==other.pid;
+ });
+ const released=await second.begin(async b=>{const [v]=await b`select pg_try_advisory_xact_lock(724108,${key}::integer) as acquired`;return v.acquired===true;});
+ return contention&&released?reply(200,{verified:true,independentConnections:true,contentionRejected:true,lockReleased:true}):reply(503,{error:'Concurrency verification failed'});
+ }finally{await second.end({timeout:5});}
  }finally{await sql.end({timeout:5});}
  }catch{return reply(503,{error:'Verification unavailable'});}
 });
