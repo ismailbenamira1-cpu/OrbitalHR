@@ -11,6 +11,17 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
  }
  const id=(value,pattern)=>{if(!pattern.test(value||''))throw Error('Invalid Stripe identifier');return value;};
  return Object.freeze({
+  createSchedule:({body,idempotencyKey})=>{
+   if(typeof body!=='string'||!/^orbital-founding-schedule-[0-9a-f-]{36}$/i.test(idempotencyKey||''))throw Error('Invalid schedule request');
+   const p=new URLSearchParams(body);
+   const keys=['customer','start_date','end_behavior','default_settings[collection_method]','default_settings[default_payment_method]','phases[0][items][0][price]','phases[0][items][0][quantity]','phases[0][end_date]','phases[0][metadata][orbital_attempt_id]','phases[0][metadata][orbital_plan]'];
+   if([...p.keys()].length!==keys.length||keys.some(k=>p.getAll(k).length!==1)||p.get('end_behavior')!=='cancel'||p.get('default_settings[collection_method]')!=='charge_automatically'||p.get('phases[0][items][0][quantity]')!=='1'||p.get('phases[0][metadata][orbital_plan]')!=='founding'||idempotencyKey!=='orbital-founding-schedule-'+p.get('phases[0][metadata][orbital_attempt_id]'))throw Error('Invalid schedule request');
+   id(p.get('customer'),/^cus_[A-Za-z0-9]+$/);id(p.get('default_settings[default_payment_method]'),/^pm_[A-Za-z0-9]+$/);id(p.get('phases[0][items][0][price]'),/^price_[A-Za-z0-9]+$/);
+   const start=Number(p.get('start_date')),end=Number(p.get('phases[0][end_date]')),date=new Date(start*1000);
+   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||!Number.isFinite(date.getTime())||(date.getUTCMonth()===1&&date.getUTCDate()===29))throw Error('Invalid schedule duration');
+   date.setUTCFullYear(date.getUTCFullYear()+1);if(date.getTime()/1000!==end)throw Error('Invalid schedule duration');
+   return request('subscription_schedules',{method:'POST',body:p.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':idempotencyKey}});
+  },
   retrieveSession:session=>request('checkout/sessions/'+id(session,/^cs_test_[A-Za-z0-9]+$/)),
   retrieveIntent:intent=>request('setup_intents/'+id(intent,/^seti_[A-Za-z0-9]+$/)),
   retrieveMethod:method=>request('payment_methods/'+id(method,/^pm_[A-Za-z0-9]+$/)),
