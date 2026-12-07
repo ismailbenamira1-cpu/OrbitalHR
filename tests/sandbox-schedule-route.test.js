@@ -18,7 +18,7 @@ const fetcher=({upstream={scheduleId:'sub_sched_fixture',subscriptionId:null},st
  if(url.startsWith(staging+'/rest/v1/manual_account_closures?'))return Response.json([]);
  assert.equal(url,staging+'/functions/v1/orbital-sandbox-schedule-create');
  assert.equal(options.headers.Authorization,'Bearer fixture');
- assert.equal(options.redirect,'error');
+ assert.equal(options.redirect,'manual');
  assert.deepEqual(JSON.parse(options.body),{attemptId});
  reached();
  return Response.json(upstream,{status});
@@ -39,4 +39,6 @@ test('schedule route forwards only the valid attempt and returns a confirmation'
  }
  const disabled=await handleSandboxSchedule(request(),env,fetcher({status:503,upstream:{disabled:['BILLING_SCHEDULE_WEBHOOK_ENABLED','UNEXPECTED']}}));
  assert.deepEqual(await disabled.json(),{error:'Disabled staging switches: BILLING_SCHEDULE_WEBHOOK_ENABLED'});
+ const rejected=await handleSandboxSchedule(request(),env,fetcher({status:401}));
+ assert.deepEqual(await rejected.json(),{error:'Sandbox schedule could not be confirmed (service HTTP 401).'});
 });
