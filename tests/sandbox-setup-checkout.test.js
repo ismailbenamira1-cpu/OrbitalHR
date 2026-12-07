@@ -96,11 +96,11 @@ test('Pages routes an uninitialized founding attempt through setup',async()=>{
  assert.equal(calls.length,4);
 });
 
-test('Pages accepts verified sandbox setup replay without exposing a session ID or redirect',async()=>{
+test('Pages returns the allocated attempt after verifying a sandbox setup replay',async()=>{
  const {request,fetcher,calls}=pages({path:'schedule',verified:true});
  const response=await handleCheckout(request,env,fetcher);
  assert.equal(response.status,200);
- assert.deepEqual(await response.json(),{verified:true});
+ assert.deepEqual(await response.json(),{verified:true,attemptId});
  assert.equal(calls.length,4);
 });
 

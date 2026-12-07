@@ -10,6 +10,7 @@ function BillingAccount({session}){
  const [account,setAccount]=useState(null),[offer,setOffer]=useState(null),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [checkoutLink,setCheckoutLink]=useState(null);
  const [setupStatus,setSetupStatus]=useState(null);
+ const [scheduleAttempt,setScheduleAttempt]=useState(null);
  const pending=useRef(false);
  const token=session.access_token;
  async function call(path,body,signal){
@@ -18,7 +19,7 @@ function BillingAccount({session}){
  if(!res.ok)throw Error(data.error||'Billing unavailable');
  return data;
  }
- useEffect(()=>{const controller=new AbortController();setAccount(null);setOffer(null);setAccepted(false);setCheckoutLink(null);call('trial',{},controller.signal).then(setAccount).catch(e=>{if(!controller.signal.aborted)setError(e.message)});return()=>controller.abort();},[token]);
+ useEffect(()=>{const controller=new AbortController();setAccount(null);setOffer(null);setAccepted(false);setCheckoutLink(null);setScheduleAttempt(null);call('trial',{},controller.signal).then(setAccount).catch(e=>{if(!controller.signal.aborted)setError(e.message)});return()=>controller.abort();},[token]);
  useEffect(()=>{
   if(window.location.origin!=='https://gate5-restricted-db-runtime.orbitalhr.pages.dev')return;
   const sessionId=new URLSearchParams(window.location.search).get('setup_session');
@@ -28,6 +29,7 @@ function BillingAccount({session}){
   call('setup-complete',{setupSessionId:sessionId},controller.signal).then(result=>{
    if(controller.signal.aborted)return;
    setSetupStatus(result.verified===true?'Sandbox card setup verified.':'Sandbox card setup could not be verified.');
+   if(result.verified===true)setScheduleAttempt(result.attemptId??null);
   }).catch(e=>{if(!controller.signal.aborted)setSetupStatus(e.message);});
   return()=>controller.abort();
  },[token]);
@@ -35,10 +37,17 @@ function BillingAccount({session}){
  if(pending.current)return;pending.current=true;setBusy(true);setError('');setCheckoutLink(null);
  try{
  if(kind==='offer'){setAccepted(false);setOffer(await call('offer'));}
+ else if(kind==='schedule'){
+  const result=await call('schedule',{attemptId:scheduleAttempt});
+  if(result.scheduled!==true)throw Error('Sandbox schedule could not be confirmed');
+  setScheduleAttempt(null);
+  setSetupStatus('Sandbox schedule created. Paid access requires a verified invoice.');
+ }
  else {
  const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted,termsVersion:offer.termsVersion,...(offer.recurringPolicy ? {recurringVersion:offer.recurringPolicy.version,priceId:offer.recurringPolicy.priceId} : {})}:{});
  if(kind==='checkout'&&offer.recurringPolicy&&data.verified===true){
   setSetupStatus('Sandbox card setup verified.');
+  setScheduleAttempt(data.attemptId??null);
   return;
  }
  const url=new URL(data.url);
@@ -66,6 +75,7 @@ function BillingAccount({session}){
  </div>}
  {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
  {setupStatus&&<p role="status" className="mt-3 text-sm">{setupStatus}</p>}
+ {scheduleAttempt&&window.location.origin==='https://gate5-restricted-db-runtime.orbitalhr.pages.dev'&&<button disabled={busy} onClick={()=>action('schedule')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50">Create sandbox schedule</button>}
  {error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
  </section>;
 }

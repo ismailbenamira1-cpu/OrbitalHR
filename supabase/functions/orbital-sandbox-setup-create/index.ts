@@ -17,10 +17,11 @@ async function verifySetupCompletion(
  const start=Number(evidence.start_epoch);
  const anniversary=new Date(start*1000);
  anniversary.setUTCFullYear(anniversary.getUTCFullYear()+1);
- return completeSandboxSetup({
+ const result=await completeSandboxSetup({
   attempt:{userId,attemptId:evidence.attempt_id,plan:'founding',state:'reserved',customerId:evidence.customer_id,recurringConsent:true},
   sessionId,transport,gateway,start,end:anniversary.getTime()/1000,enabled:true,liveCheckoutEnabled:false
  });
+ return {...result,attemptId:evidence.attempt_id};
 }
 
 Deno.serve(async(req)=>{

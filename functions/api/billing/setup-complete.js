@@ -17,7 +17,13 @@ export const onRequestPost=async({request,env})=>{
    method:'POST',headers:{Authorization:request.headers.get('authorization'),apikey:config.anon,'Content-Type':'application/json'},
    body:JSON.stringify({setupSessionId:sessionId}),redirect:'error',signal:AbortSignal.timeout(60000)
   });
-  if(result.ok&&(await result.json())?.verified===true)return apiReply({verified:true});
+  if(result.ok){
+   const data=await result.json();
+   if(data?.verified===true){
+    const attemptId=typeof data.attemptId==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(data.attemptId)?data.attemptId:null;
+    return apiReply(attemptId?{verified:true,attemptId}:{verified:true});
+   }
+  }
  }catch{}
  return apiReply({error:'Sandbox card setup could not be verified'},503);
 };

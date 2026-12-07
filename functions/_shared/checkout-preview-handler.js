@@ -71,7 +71,7 @@ export async function handleCheckout(request,env,fetcher=fetch) {
   if (!response.ok) return apiReply({error:'Setup requires reconciliation'},503);
   stage='setup function response';
   const result = await response.json();
-  if (result?.verified === true) return apiReply({verified:true});
+  if (result?.verified === true) return apiReply({verified:true,attemptId:a.attempt_id});
   const destination = new URL(result.url);
   if (destination.origin !== 'https://checkout.stripe.com' || destination.username || destination.password) throw Error('Invalid setup destination');
   return apiReply({url:destination.href});
