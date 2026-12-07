@@ -35,7 +35,23 @@ export async function activateTrial(config, userId, fetcher = fetch) {
 export async function handleTrial(request, env, fetcher = fetch) {
   try {
     const config = new URL(request.url).origin === 'https://orbitalhr.pages.dev' ? productionBillingConfig(env,request) : previewConfig(env,request);
-    if (!config) return apiReply({error:'Billing preview unavailable'},503);
+    if (!config) {
+      if (new URL(request.url).origin === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev') {
+        const staging = 'https://clijflnmtyqjexocbjqq.supabase.co';
+        const missing = [
+          [env.BILLING_PREVIEW_ENABLED === 'true', 'preview flag'],
+          [env.BILLING_PREVIEW_ORIGIN === new URL(request.url).origin, 'preview origin'],
+          [verifySameOrigin(request), 'request origin'],
+          [env.BILLING_STAGING_SUPABASE_URL === staging, 'billing database URL'],
+          [env.SUPABASE_URL === staging, 'server database URL'],
+          [env.VITE_SUPABASE_URL === staging, 'frontend database URL'],
+          [Boolean(env.BILLING_STAGING_ANON_KEY), 'billing anonymous key binding'],
+          [Boolean(env.BILLING_STAGING_SERVICE_ROLE_KEY), 'billing service key binding']
+        ].filter(([valid]) => !valid).map(([, label]) => label);
+        return apiReply({error:'Billing preview unavailable (' + missing.join(', ') + ')'},503);
+      }
+      return apiReply({error:'Billing preview unavailable'},503);
+    }
     const id = await authenticatePreview(request,config,fetcher);
     if (!id) return apiReply({error:'Verified sign-in required'},401);
     if (new URL(request.url).origin === 'https://orbitalhr.pages.dev') {
