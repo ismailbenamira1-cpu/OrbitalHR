@@ -5,6 +5,14 @@ compatibility_flags = ["nodejs_compat"]
 # Fresh preview build after frontend environment correction.
 
 [env.preview.vars]
+BILLING_PREVIEW_ENABLED = "true"
+BILLING_PREVIEW_ORIGIN = "https://gate5-restricted-db-runtime.orbitalhr.pages.dev"
+BILLING_STAGING_SUPABASE_URL = "https://clijflnmtyqjexocbjqq.supabase.co"
+SUPABASE_URL = "https://clijflnmtyqjexocbjqq.supabase.co"
+BILLING_OFFER_TEST_ENABLED = "true"
+BILLING_CHECKOUT_TEST_ENABLED = "true"
+BILLING_LIVE_CHECKOUT_ENABLED = "false"
+LEGAL_ACCEPTANCE_TEST_ENABLED = "true"
 VITE_SUPABASE_URL = "https://clijflnmtyqjexocbjqq.supabase.co"
 VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsaWpmbG5tdHlxamV4b2NianFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NzQ0NTQsImV4cCI6MjExMDM1MDQ1NH0.SkLfChEZmsYbe_uYFRl_uyBDciCWj2_r8TbRRNBOKy4"
 BILLING_SCHEDULE_DB_TEST_ENABLED = "true"
