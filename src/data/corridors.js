@@ -125,7 +125,7 @@ export function pillarCell(home, host, pillar, { role = 'Individual Contributor'
   if (pillar === 'pe') {
     const alertT = h.tax.alertT ?? h.tax.T;
     const legalReferenceDays = h.tax.T;
-    const roleFactor = ROLE_FACTOR[role] ?? 1;
+    const roleFactor = Object.hasOwn(ROLE_FACTOR, role) ? ROLE_FACTOR[role] : 1;
     const highRiskFactor = h.peBase === 'High' ? PE_HIGH_RISK_FACTOR : 1;
     const limit = Math.min(alertT, Math.max(15, Math.round(alertT * highRiskFactor * roleFactor)));
     const detailParts = [`Orbital PE policy threshold: ${limit} days. Internal PE screening base: ${alertT} days (not a verified legal threshold). Base PE risk: ${h.peBase}. Role "${role}" applies a ${Math.round((1 - roleFactor) * 100)}% policy reduction${h.peBase === 'High' ? '; elevated host risk applies an additional 10% policy reduction' : ''}.`];
@@ -141,8 +141,9 @@ export function pillarCell(home, host, pillar, { role = 'Individual Contributor'
   if (s.covered) {
     const months = s.months;
     if (cert === 'Issued') return { ...base, ...bounds(months * 30), rule: s.form, detail: `Certificate issued. Up to ${months} months initial detachment. ${s.note}`, conf: s.conf, covered: true };
-    const [w, c, l] = SS_CERT[cert] || SS_CERT['Not filed'];
-    return { ...base, limit: l, watchAt: w, criticalAt: c, rule: s.form, detail: `Certificate ${cert.toLowerCase()}. ${s.note}`, conf: s.conf, covered: true };
+    const recordedStatus = Object.hasOwn(SS_CERT, cert) ? cert : 'Not filed';
+    const [w, c, l] = SS_CERT[recordedStatus];
+    return { ...base, limit: l, watchAt: w, criticalAt: c, rule: s.form, detail: `Certificate ${recordedStatus.toLowerCase()}. ${s.note}`, conf: s.conf, covered: true };
   }
   const [w, c, l] = SS_NO_AGREEMENT;
   return { ...base, limit: l, watchAt: w, criticalAt: c, rule: s.form, detail: `${s.note} Review before work starts; obligations may arise from the first day of work. Orbital policy alerts apply at ${w}/${c}/${l} days (WATCH/CRITICAL/BREACH); these are internal escalation deadlines, not legal contribution thresholds or grace periods. Treaty certificate relief is unavailable.`, conf: s.conf, covered: false, policyOnly: true, certificateApplicable: false, milestones: [{ day: w, lead: 0, label: 'No treaty relief: confirm whether host social security applies' }] };
@@ -186,7 +187,7 @@ export function evaluatePillars(emp) {
     }
     if (p === 'pe' && c.pePolicy && c.taxResidency) {
       const peLevel = levelFor(days, c.pePolicy, c.pePolicy.milestones);
-      const rawTaxLevel = c.taxResidency.limit === null ? (days > 0 ? 'WATCH' : 'OK') : levelFor(days, c.taxResidency, c.taxResidency.milestones);
+      const rawTaxLevel = c.taxResidency.limit === null ? 'WATCH' : levelFor(days, c.taxResidency, c.taxResidency.milestones);
       // Residency is not a violation. A reference reached is an urgent review, never BREACH.
       const taxLevel = rawTaxLevel === 'BREACH' ? 'CRITICAL' : rawTaxLevel;
       const level = rank(taxLevel) > rank(peLevel) ? taxLevel : peLevel;

@@ -28,7 +28,7 @@ export function evaluateEmployee(emp, allEmployees, eorMonthlyFee, orbitalMonthl
   const tax = pillars.pe.subRisks.taxResidency;
   const ss = pillars.ss;
   if (rule.regionalPlaceholder) addAction('jurisdiction', 'WATCH', 'Identify actual destination country and verify national work, tax and social-security rules');
-  if (visa.reviewRequired || visa.level !== 'OK') addAction('visa', visa.level, visa.reviewRequired ? (rule.regionalPlaceholder ? 'Review rolling Schengen travel history and national work permission' : 'Record actual authorised stay') : visa.level === 'BREACH' ? 'Urgently verify immigration expiry and regularise status or depart' : 'Review immigration permission and extension or departure options');
+  if (visa.reviewRequired || visa.level !== 'OK') addAction('visa', visa.level, visa.reviewRequired ? visa.action : visa.level === 'BREACH' ? 'Urgently verify immigration expiry and regularise status or depart' : 'Review immigration permission and extension or departure options');
   if (!pe.reviewRequired && pe.level !== 'OK') addAction('pe', pe.level, 'Review employer PE exposure with corporate tax counsel');
   if (!tax.reviewRequired && tax.level !== 'OK') addAction('taxResidency', tax.level, 'Review individual tax residency and filing obligations');
   if (!ss.reviewRequired && ss.level !== 'OK') addAction('ss', ss.level, ss.action);

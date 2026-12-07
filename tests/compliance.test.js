@@ -59,8 +59,11 @@ test('Schengen unknown values and review actions',()=>{
 });
 test('Mexico and Philippines do not invent residency day limits',()=>{
   for(const hostRegion of ['Mexico','Philippines']){
-    const e=evaluate(employee({hostRegion,daysUsed:1}));
-    assert.equal(e.taxDaysLeft,null);assert.equal(e.taxResidencyLevel,'WATCH');
+    for (const daysUsed of [0,1]) {
+      const e=evaluate(employee({hostRegion,daysUsed}));
+      assert.equal(e.taxDaysLeft,null);assert.equal(e.taxResidencyLevel,'WATCH');
+      assert.ok(e.complianceActions.some(action=>action.risk==='taxResidency'));
+    }
   }
 });
 test('commercial feasibility is conditional, not automatic graduation',()=>{
@@ -87,4 +90,15 @@ test('CSV escaping and formula injection mitigation',()=>{
   const csv=buildComplianceCsv([evaluate(employee({name:'=SUM(1,2)'}))]);
   assert.ok(csv.includes('"\'=SUM(1,2)"'));
   assert.equal(csv.split('\r\n')[0].split(',').length,28);
+});
+
+test('legacy input values preserve conservative screening and useful review actions',()=>{
+  const candidate=employee({role:'constructor',certificateStatus:'constructor',daysUsed:15});
+  const result=evaluate(candidate);
+  assert.ok(Number.isFinite(result.pillars.pe.subRisks.pe.limit));
+  assert.equal(result.pillars.ss.level,'WATCH');
+  assert.match(result.pillars.ss.detail,/not filed/i);
+  const incomplete=evaluate({...candidate,daysUsed:null});
+  assert.match(incomplete.recommendation,/correct the employee inputs/i);
+  assert.equal(incomplete.payrollReviewEligible,false);
 });
