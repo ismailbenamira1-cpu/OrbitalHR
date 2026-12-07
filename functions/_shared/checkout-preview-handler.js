@@ -14,6 +14,7 @@ async function rpc(config,name,args,fetcher) {
  return Array.isArray(value)?value[0]:value;
 }
 export async function handleCheckout(request,env,fetcher=fetch) {
+ let stage='configuration';
  try {
  const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
  const config=live?productionBillingConfig(env,request):previewConfig(env,request);
@@ -47,6 +48,7 @@ export async function handleCheckout(request,env,fetcher=fetch) {
   if(await rpc(config,'has_current_dpa_execution',{p_user:user},fetcher)!==true)return apiReply({error:'Executed DPA required'},403);
  }
  const transactional=live||env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true';
+ stage='billing allocation';
  const a=transactional?await rpc(config,'prepare_legal_checkout',{p_user:user,p_plan:body.plan,p_terms:body.termsVersion},fetcher):await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
  if(a?.plan==='waitlist') return apiReply({error:'Founding offers temporarily reserved'},409);
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
@@ -57,14 +59,17 @@ export async function handleCheckout(request,env,fetcher=fetch) {
   if (!schedule || a.stripe_session_id || (a.checkout_path != null && a.checkout_path !== 'schedule')) {
    return apiReply({error:'Schedule checkout unavailable'},503);
   }
+  stage='setup function request';
   const response = await fetcher(STAGING + '/functions/v1/orbital-sandbox-setup-create', {
    method:'POST',
    headers:{Authorization:request.headers.get('authorization'),apikey:config.anon,'Content-Type':'application/json'},
    body:JSON.stringify({attemptId:a.attempt_id,accepted:body.accepted,version:body.recurringVersion,priceId:body.priceId}),
    signal:AbortSignal.timeout(60000),
-   redirect:'error'
+   redirect:'manual'
   });
+  if (response.status>=300 && response.status<400) return apiReply({error:'Sandbox setup endpoint unexpectedly redirected'},503);
   if (!response.ok) return apiReply({error:'Setup requires reconciliation'},503);
+  stage='setup function response';
   const result = await response.json();
   const destination = new URL(result.url);
   if (destination.origin !== 'https://checkout.stripe.com' || destination.username || destination.password) throw Error('Invalid setup destination');
@@ -94,5 +99,9 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
  return apiReply({url:session.url});
- } catch {return apiReply({error:'Checkout temporarily unavailable; do not retry payment outside OrbitalHR'},503);}
+ } catch {
+  const preview=new URL(request.url).origin===SCHEDULE_ORIGIN;
+  const detail=preview ? ' ('+stage+')' : '';
+  return apiReply({error:'Checkout temporarily unavailable'+detail+'; do not retry payment outside OrbitalHR'},503);
+ }
 }
