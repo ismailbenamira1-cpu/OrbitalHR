@@ -15,6 +15,11 @@ export function restrictedScheduleGateway(sql, userId) {
   return true;
  });
  return Object.freeze({
+  loadCompletedSetup:({sessionId,version,priceId})=>withCaller(async tx=>{
+   const rows=await tx`select billing_schedule_private.caller_load_completed_setup(${sessionId},${version},${priceId}) as evidence`;
+   if(rows.length!==1||!rows[0]?.evidence)throw Error('Completed setup evidence unavailable');
+   return rows[0].evidence;
+  }),
   loadInitialization:({attemptId})=>withCaller(async tx=>{
    const rows=await tx`select billing_schedule_private.caller_load_schedule_initialization(${attemptId}::uuid) as evidence`;
    const evidence=rows[0]?.evidence;

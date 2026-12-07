@@ -9,6 +9,7 @@ export default function BillingPanel({session}){
 function BillingAccount({session}){
  const [account,setAccount]=useState(null),[offer,setOffer]=useState(null),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [checkoutLink,setCheckoutLink]=useState(null);
+ const [setupStatus,setSetupStatus]=useState(null);
  const pending=useRef(false);
  const token=session.access_token;
  async function call(path,body,signal){
@@ -18,6 +19,18 @@ function BillingAccount({session}){
  return data;
  }
  useEffect(()=>{const controller=new AbortController();setAccount(null);setOffer(null);setAccepted(false);setCheckoutLink(null);call('trial',{},controller.signal).then(setAccount).catch(e=>{if(!controller.signal.aborted)setError(e.message)});return()=>controller.abort();},[token]);
+ useEffect(()=>{
+  if(window.location.origin!=='https://gate5-restricted-db-runtime.orbitalhr.pages.dev')return;
+  const sessionId=new URLSearchParams(window.location.search).get('setup_session');
+  if(!sessionId)return;
+  const controller=new AbortController();
+  setSetupStatus('Verifying your sandbox card setup…');
+  call('setup-complete',{setupSessionId:sessionId},controller.signal).then(result=>{
+   if(controller.signal.aborted)return;
+   setSetupStatus(result.verified===true?'Sandbox card setup verified.':'Sandbox card setup could not be verified.');
+  }).catch(e=>{if(!controller.signal.aborted)setSetupStatus(e.message);});
+  return()=>controller.abort();
+ },[token]);
  async function action(kind){
  if(pending.current)return;pending.current=true;setBusy(true);setError('');setCheckoutLink(null);
  try{
@@ -48,6 +61,7 @@ function BillingAccount({session}){
   : <button disabled={live||!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy?'Preparing checkout…':live?'Continue to secure checkout':'Continue to test checkout'}</button>}
  </div>}
  {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
+ {setupStatus&&<p role="status" className="mt-3 text-sm">{setupStatus}</p>}
  {error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
  </section>;
 }
