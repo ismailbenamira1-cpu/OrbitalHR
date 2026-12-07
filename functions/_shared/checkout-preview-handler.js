@@ -1,3 +1,4 @@
+import { billingServiceHeaders } from "./billing-preview.js";
 import {FOUNDING_RECURRING_POLICY} from '../../supabase/functions/_shared/founding-recurring-policy.js';
 import {apiReply} from './security.js';
 import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
@@ -7,7 +8,7 @@ import {BILLING_PRICES} from './billing-prices.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 const SCHEDULE_ORIGIN='https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
 async function rpc(config,name,args,fetcher) {
- const r=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
+ const r=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{...billingServiceHeaders(config),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
  if(!r.ok) throw Error('Database request failed');
  const value=await r.json();
  return Array.isArray(value)?value[0]:value;

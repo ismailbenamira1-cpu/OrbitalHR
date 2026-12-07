@@ -21,8 +21,14 @@ export async function authenticatePreview(request, config, fetcher = fetch) {
   if (!Array.isArray(markers)) throw Error('Invalid closure response');
   return markers.length === 0 ? user.id : null;
 }
+export function billingServiceHeaders(config) {
+  const key = config.service.trim();
+  const staging = config.url === 'https://clijflnmtyqjexocbjqq.supabase.co';
+  const legacyJwt = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key);
+  return { apikey: key, ...(staging && legacyJwt ? { Authorization: 'Bearer ' + key } : {}) };
+}
 export async function activateTrial(config, userId, fetcher = fetch) {
-  const headers = { apikey: config.service, 'Content-Type': 'application/json' };
+  const headers = { ...billingServiceHeaders(config), 'Content-Type': 'application/json' };
   const base = config.url + '/rest/v1/billing_accounts';
   const insert = await fetcher(base + '?on_conflict=user_id', { method:'POST', headers:{...headers, Prefer:'resolution=ignore-duplicates,return=minimal'}, body:JSON.stringify({user_id:userId}), signal:AbortSignal.timeout(7500) });
   if (!insert.ok) throw Error('activation failed');
@@ -55,7 +61,7 @@ export async function handleTrial(request, env, fetcher = fetch) {
     const id = await authenticatePreview(request,config,fetcher);
     if (!id) return apiReply({error:'Verified sign-in required'},401);
     if (new URL(request.url).origin === 'https://orbitalhr.pages.dev') {
-      const res=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:id}),signal:AbortSignal.timeout(7500)});
+      const res=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{...billingServiceHeaders(config),'Content-Type':'application/json'},body:JSON.stringify({p_user:id}),signal:AbortSignal.timeout(7500)});
       if(!res.ok)return apiReply({error:'Company verification unavailable'},503);
       if(await res.json()!==true)return apiReply({error:'Company verification required'},403);
     }

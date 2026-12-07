@@ -1,3 +1,4 @@
+import { billingServiceHeaders } from "./billing-preview.js";
 import {apiReply} from './security.js';
 import {previewConfig,productionBillingConfig,authenticatePreview} from './billing-preview.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
@@ -8,7 +9,7 @@ export async function handleBillingPortal(request,env,fetcher=fetch){
  if(!config||(live?env.BILLING_LIVE_PORTAL_ENABLED:env.BILLING_PORTAL_TEST_ENABLED)!=='true'||!(live?/^(?:sk|rk)_live_/:/^sk_test_/).test(key||'')||!/^bpc_[A-Za-z0-9]+$/.test(portal||''))return apiReply({error:'Billing portal unavailable'},503);
  const user=await authenticatePreview(request,config,fetcher);
  if(!user)return apiReply({error:'Verified sign-in required'},401);
- const headers={apikey:config.service};
+ const headers=billingServiceHeaders(config);
  const r=await fetcher(config.url+'/rest/v1/billing_accounts?user_id=eq.'+encodeURIComponent(user)+'&select=stripe_customer_id,stripe_subscription_id',{headers,signal:AbortSignal.timeout(7500)});
  if(!r.ok)throw Error('Account lookup failed');
  const rows=await r.json(),a=rows?.[0];
