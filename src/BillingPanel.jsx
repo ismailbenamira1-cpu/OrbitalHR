@@ -37,6 +37,10 @@ function BillingAccount({session}){
  if(kind==='offer'){setAccepted(false);setOffer(await call('offer'));}
  else {
  const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted,termsVersion:offer.termsVersion,...(offer.recurringPolicy ? {recurringVersion:offer.recurringPolicy.version,priceId:offer.recurringPolicy.priceId} : {})}:{});
+ if(kind==='checkout'&&offer.recurringPolicy&&data.verified===true){
+  setSetupStatus('Sandbox card setup verified.');
+  return;
+ }
  const url=new URL(data.url);
  if(url.origin!==(kind==='checkout'?'https://checkout.stripe.com':'https://billing.stripe.com')||url.username||url.password)throw Error('Invalid billing link');
  if(kind==='checkout'&&!live) setCheckoutLink({href:url.href,token});

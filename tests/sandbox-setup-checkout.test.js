@@ -69,7 +69,7 @@ const origin='https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
 const staging='https://clijflnmtyqjexocbjqq.supabase.co';
 const env={BILLING_PREVIEW_ENABLED:'true',BILLING_PREVIEW_ORIGIN:origin,BILLING_STAGING_SUPABASE_URL:staging,SUPABASE_URL:staging,VITE_SUPABASE_URL:staging,BILLING_STAGING_ANON_KEY:'anon',BILLING_STAGING_SERVICE_ROLE_KEY:'service',BILLING_CHECKOUT_TEST_ENABLED:'true',BILLING_LIVE_CHECKOUT_ENABLED:'false',BILLING_SETUP_SESSION_ENABLED:'true',LEGAL_ACCEPTANCE_TEST_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_fixture'};
 
-function pages({path=null,checkoutStatus=200,redirect=checkoutUrl,legal=true,dpa=true}={}){
+function pages({path=null,checkoutStatus=200,redirect=checkoutUrl,verified=false,legal=true,dpa=true}={}){
  const calls=[];
  const request=new Request(origin+'/api/billing/checkout',{method:'POST',headers:{Origin:origin,Authorization:'Bearer token'},body:JSON.stringify({plan:'founding',termsVersion:'commercial-screening-v2',accepted:true,recurringVersion:policy.version,priceId:policy.priceId})});
  const fetcher=async(url,options)=>{
@@ -81,7 +81,7 @@ function pages({path=null,checkoutStatus=200,redirect=checkoutUrl,legal=true,dpa
   if(url.endsWith('/prepare_legal_checkout')) return Response.json({plan:'founding',state:'reserved',attempt_id:attemptId,checkout_path:path});
   if(url.endsWith('/orbital-sandbox-setup-create')){
    assert.deepEqual(JSON.parse(options.body),{attemptId,...consent});
-   return Response.json({url:redirect},{status:checkoutStatus});
+   return Response.json(verified?{verified:true}:{url:redirect},{status:checkoutStatus});
   }
   throw Error('Unexpected upstream route');
  };
@@ -93,6 +93,14 @@ test('Pages routes an uninitialized founding attempt through setup',async()=>{
  const response=await handleCheckout(request,env,fetcher);
  assert.equal(response.status,200);
  assert.deepEqual(await response.json(),{url:checkoutUrl});
+ assert.equal(calls.length,4);
+});
+
+test('Pages accepts verified sandbox setup replay without exposing a session ID or redirect',async()=>{
+ const {request,fetcher,calls}=pages({path:'schedule',verified:true});
+ const response=await handleCheckout(request,env,fetcher);
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{verified:true});
  assert.equal(calls.length,4);
 });
 

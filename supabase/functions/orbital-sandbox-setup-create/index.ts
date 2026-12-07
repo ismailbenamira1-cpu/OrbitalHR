@@ -6,6 +6,23 @@ import {restrictedScheduleGateway} from '../_shared/restricted-schedule-gateway.
 import {sandboxScheduleTransport} from '../_shared/sandbox-schedule-transport.js';
 const url='https://clijflnmtyqjexocbjqq.supabase.co';
 const reply=(status:number,body:object)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+
+async function verifySetupCompletion(
+  sessionId:string,
+  userId:string,
+  gateway:ReturnType<typeof restrictedScheduleGateway>,
+  transport:ReturnType<typeof sandboxScheduleTransport>
+){
+ const evidence=await gateway.loadCompletedSetup({sessionId,version:policy.version,priceId:policy.priceId});
+ const start=Number(evidence.start_epoch);
+ const anniversary=new Date(start*1000);
+ anniversary.setUTCFullYear(anniversary.getUTCFullYear()+1);
+ return completeSandboxSetup({
+  attempt:{userId,attemptId:evidence.attempt_id,plan:'founding',state:'reserved',customerId:evidence.customer_id,recurringConsent:true},
+  sessionId,transport,gateway,start,end:anniversary.getTime()/1000,enabled:true,liveCheckoutEnabled:false
+ });
+}
+
 Deno.serve(async(req)=>{
  if(req.method!=='POST')return reply(405,{error:'Unavailable'});
  if(Deno.env.get('SUPABASE_URL')!==url||Deno.env.get('BILLING_LIVE_CHECKOUT_ENABLED')!=='false'||Deno.env.get('BILLING_SETUP_SESSION_ENABLED')!=='true')return reply(503,{error:'Unavailable'});
@@ -31,18 +48,9 @@ Deno.serve(async(req)=>{
  const sql=postgres({host:'aws-1-ca-central-1.pooler.supabase.com',port:6543,database:'postgres',username:'orbital_schedule_server.clijflnmtyqjexocbjqq',password,ssl:{rejectUnauthorized:true},prepare:false,max:1,connect_timeout:10,idle_timeout:5});
  try{
  const gateway=restrictedScheduleGateway(sql,user.id);
- if(setupSessionId){
-  const evidence=await gateway.loadCompletedSetup({sessionId:setupSessionId,version:policy.version,priceId:policy.priceId});
-  const start=Number(evidence.start_epoch);
-  const anniversary=new Date(start*1000);
-  anniversary.setUTCFullYear(anniversary.getUTCFullYear()+1);
-  const result=await completeSandboxSetup({
-   attempt:{userId:user.id,attemptId:evidence.attempt_id,plan:'founding',state:'reserved',customerId:evidence.customer_id,recurringConsent:true},
-   sessionId:setupSessionId,transport,gateway,start,end:anniversary.getTime()/1000,enabled:true,liveCheckoutEnabled:false
-  });
-  return reply(200,result);
- }
+ if(setupSessionId)return reply(200,await verifySetupCompletion(setupSessionId,user.id,gateway,transport));
  const result=await runSandboxSetupCheckout({userId:user.id,checkout,transport,gateway,enabled:true,liveCheckoutEnabled:false});
+ if(result.completedSessionId)return reply(200,await verifySetupCompletion(result.completedSessionId,user.id,gateway,transport));
  return reply(200,result);
  }finally{await sql.end({timeout:5});}
  }catch{return reply(503,{error:'Setup requires reconciliation'});}
