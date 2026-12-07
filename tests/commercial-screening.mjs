@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {onRequest as brief} from '../functions/api/employee-summary.js';
 import {onRequest as overview} from '../functions/api/compliance-assistant.js';
 const base='https://clijflnmtyqjexocbjqq.supabase.co';
-const env={SUPABASE_URL:base,SUPABASE_ANON_KEY:'fixture',BILLING_ENFORCEMENT_TEST_ENABLED:'true',GEMINI_API_KEY:'fixture',ANTHROPIC_API_KEY:'fixture'};
+const stagingOrigin='https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
+const env={SUPABASE_URL:base,SUPABASE_ANON_KEY:'fixture',BILLING_ENFORCEMENT_TEST_ENABLED:'false',SCREENING_STAGING_ENTITLEMENT_ENABLED:'true',GEMINI_API_KEY:'fixture',ANTHROPIC_API_KEY:'fixture'};
 const id='f5000000-0000-4000-8000-000000000001';
 let entitlement=true,quota=true,external=0;
 globalThis.fetch=async (url,opts)=>{
@@ -16,11 +17,12 @@ globalThis.fetch=async (url,opts)=>{
  else throw Error('Unexpected Supabase path '+u.pathname);
  return Response.json(data);
 };
-async function run(handler,body,status,token=true){
- const request=new Request('https://preview.example/api/test',{method:'POST',headers:token?{authorization:'Bearer fixture'}:{},body:JSON.stringify(body)});
+async function run(handler,body,status,token=true,origin=stagingOrigin){
+ const request=new Request(`${origin}/api/test`,{method:'POST',headers:token?{authorization:'Bearer fixture'}:{},body:JSON.stringify(body)});
  const r=await handler({request,env});assert.equal(r.status,status);return r.json();
 }
 await run(brief,{employeeId:id},401,false);
+await run(brief,{employeeId:id},503,true,'https://preview.example');
 await run(brief,{employeeId:'f5000000-0000-4000-8000-000000000002'},404);
 entitlement=false;await run(brief,{employeeId:id},402);entitlement=true;
 quota=false;await run(overview,{query:'saved roster'},429);quota=true;

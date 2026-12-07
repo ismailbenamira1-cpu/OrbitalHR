@@ -39,8 +39,16 @@ export async function authorizeAi(request, env) {
   }
   // Staging billing is fail-closed; production authorization remains unchanged.
   const liveBilling=env.BILLING_LIVE_ENFORCEMENT_ENABLED==='true';
-  if (liveBilling || url.replace(/\/$/,'') === 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true') {
-    if ((liveBilling ? url !== 'https://icqxruzjlnykxvpgzoyh.supabase.co' || new URL(request.url).origin !== 'https://orbitalhr.pages.dev' : url.replace(/\/$/,'') !== 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED !== 'true') || !user.email_confirmed_at) return {error:apiReply({success:false,error:'Billing preview unavailable.'},503)};
+  const origin = new URL(request.url).origin;
+  const stagingDatabase = url.replace(/\/$/, '') === 'https://clijflnmtyqjexocbjqq.supabase.co';
+  const legacyStagingFlag = env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true';
+  const previewStagingFlag = env.SCREENING_STAGING_ENTITLEMENT_ENABLED === 'true';
+  const previewOrigin = origin === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
+  if (liveBilling || stagingDatabase || legacyStagingFlag || previewStagingFlag) {
+    const billingConfigured = liveBilling
+      ? url === 'https://icqxruzjlnykxvpgzoyh.supabase.co' && origin === 'https://orbitalhr.pages.dev'
+      : stagingDatabase && (legacyStagingFlag || (previewStagingFlag && previewOrigin));
+    if (!billingConfigured || !user.email_confirmed_at) return {error:apiReply({success:false,error:'Billing preview unavailable.'},503)};
     try {
       const response=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/has_billing_entitlement',{method:'POST',headers:{apikey:key,Authorization:bearer,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(7500)});
       if(!response.ok)return {error:apiReply({success:false,error:'Billing verification unavailable.'},503)};
