@@ -1,8 +1,8 @@
-import {verifySandboxInvoiceEvent} from './sandbox-invoice-webhook.js';
+import {verifySandboxInvoiceEvent} from '../_shared/sandbox-invoice-webhook.js';
 import postgres from 'npm:postgres@3.4.7';
-import {reconcileSandboxWebhook} from './sandbox-webhook-reconciliation.js';
-import {sandboxScheduleTransport} from './sandbox-schedule-transport.js';
-import {webhookDatabaseGateway} from './webhook-database-gateway.js';
+import {reconcileSandboxWebhook} from '../_shared/sandbox-webhook-reconciliation.js';
+import {sandboxScheduleTransport} from '../_shared/sandbox-schedule-transport.js';
+import {webhookDatabaseGateway} from '../_shared/webhook-database-gateway.js';
 const reply=(status:number)=>Response.json({status:status===200?'accepted':'unavailable'},{status,headers:{'Cache-Control':'no-store'}});
 Deno.serve(async req=>{
  if(req.method!=='POST')return reply(405);

@@ -19,12 +19,16 @@ for(const [method,args,name,values] of cases){
  test('restricted gateway '+method+' binds identity and parameters transactionally',async()=>{
  const f=fixture(),g=restrictedScheduleGateway(f.sql,user);
  assert.equal(await g[method](args),true);
- assert.equal(f.calls.length,3);
+ assert.equal(f.calls.length,method==='claimCreation'?4:3);
  assert.equal(f.calls[0].query,'set local role orbital_schedule_caller');
  assert.match(f.calls[1].query,/set_config/);
  assert.deepEqual(f.calls[1].values,[user]);
- assert.ok(f.calls[2].query.includes('billing_schedule_private.'+name+'('));
- assert.deepEqual(f.calls[2].values,values);
+ if(method==='claimCreation'){
+  assert.match(f.calls[2].query,/caller_load_schedule_initialization/);
+  assert.deepEqual(f.calls[2].values,[attemptId]);
+ }
+ assert.ok(f.calls.at(-1).query.includes('billing_schedule_private.'+name+'('));
+ assert.deepEqual(f.calls.at(-1).values,values);
  assert.deepEqual(f.counts(),{commits:1,rollbacks:0});
  });
  test('restricted gateway '+method+' rejects ambiguous or denied result',async()=>{

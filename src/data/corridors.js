@@ -22,8 +22,12 @@ const HOST = {
     peBase: null, payroll: null, entity: null,
   },
   'United Kingdom': {
-    visa: { limit: 180, conf: 'verified', short: 'Up to 6 months per visit; ETA required; work for a foreign employer must stay incidental', pathway: 'Standard Visitor (incidental remote work) or Global Business Mobility routes', milestones: [] },
-    tax: { T: 183, alertT: 183, conf: 'verified', peConf: 'secondary', short: 'Statutory Residence Test: 183+ days is automatic residency; for new arrivers 46+ days with 4 ties, 91+ with 3 ties, 121+ with 2 ties can also create residency', milestones: [{ day: 46, lead: 0, label: 'UK SRT: ties test can make this person resident from 46 days' }] },
+    visa: { limit: 180, conf: 'verified', short: 'Visitors may be granted up to six months. Check ETA or visa requirements and confirm that overseas remote work is incidental to the visit.', pathway: 'Standard Visitor (incidental remote work) or Global Business Mobility routes', milestones: [] },
+    tax: { T: 183, alertT: 183, conf: 'verified', peConf: 'secondary', short: 'Statutory Residence Test: 183+ days in a UK tax year meets the first automatic UK test. Other tests can apply earlier. The following ties milestones screen people who were UK non-resident in each of the three previous tax years.', milestones: [
+      { day: 46, lead: 0, label: 'UK SRT: at 46 days, four UK ties can meet the sufficient ties test' },
+      { day: 91, lead: 0, label: 'UK SRT: at 91 days, three UK ties can meet the sufficient ties test' },
+      { day: 121, lead: 0, label: 'UK SRT: at 121 days, two UK ties can meet the sufficient ties test' },
+    ] },
     peBase: 'High', payroll: 130, entity: 2800,
   },
   Mexico: {
@@ -191,9 +195,10 @@ export function evaluatePillars(emp) {
       // Residency is not a violation. A reference reached is an urgent review, never BREACH.
       const taxLevel = rawTaxLevel === 'BREACH' ? 'CRITICAL' : rawTaxLevel;
       const level = rank(taxLevel) > rank(peLevel) ? taxLevel : peLevel;
-      const taxMs = c.taxResidency.milestones.find((m) => days >= m.day - (m.lead ?? 7) && days < c.taxResidency.limit);
+      const taxMs = c.taxResidency.milestones.findLast((m) => days >= m.day - (m.lead ?? 7) && days < c.taxResidency.limit);
+      const taxAction = 'Review individual tax-residency exposure with tax counsel.';
       const actionBase = level === taxLevel && taxLevel !== 'OK'
-        ? 'Review individual tax-residency exposure with tax counsel.'
+        ? taxAction
         : ACTIONS.pe[level];
       out[p] = {
         ...c,
@@ -202,7 +207,7 @@ export function evaluatePillars(emp) {
         action: taxMs && taxLevel === 'WATCH' ? `${taxMs.label}. ${actionBase}` : actionBase,
         subRisks: {
           pe: { ...c.pePolicy, level: peLevel, days, action: ACTIONS.pe[peLevel] },
-          taxResidency: { ...c.taxResidency, level: taxLevel, days, action: taxMs && taxLevel === 'WATCH' ? `${taxMs.label}. Review individual tax-residency exposure with tax counsel.` : 'Review individual tax-residency exposure with tax counsel.' },
+          taxResidency: { ...c.taxResidency, level: taxLevel, days, action: taxMs ? `${taxMs.label}. ${taxAction}` : taxAction },
         },
       };
       return;

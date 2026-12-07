@@ -38,11 +38,18 @@ for (const [homeCountry,hostRegion] of noTreaty) test(homeCountry+' / '+hostRegi
     assert.doesNotMatch(p.action,/file the certificate|move to local payroll/i);
   }
 });
-test('UK day 46 tax milestone does not raise employer PE',()=>{
+test('UK tax milestones advance with recorded days and leave employer PE independent',()=>{
   const e=evaluate(employee({daysUsed:46}));
   assert.equal(e.peRisk,'LOW'); assert.equal(e.taxResidencyRisk,'ELEVATED');
   assert.equal(e.pillars.pe.level,'WATCH');
   assert.match(e.pillars.pe.subRisks.taxResidency.action,/46 days/);
+  for(const [days,ties] of [[46,'four'],[90,'four'],[91,'three'],[120,'three'],[121,'two'],[182,'two']]){
+    const result=evaluate(employee({daysUsed:days}));
+    const action=result.complianceActions.find(a=>a.risk==='taxResidency');
+    assert.match(action.text,new RegExp(`${ties} UK ties`));
+    assert.doesNotMatch(result.pillars.pe.subRisks.pe.action,/UK ties/);
+  }
+  assert.doesNotMatch(evaluate(employee({daysUsed:183})).pillars.pe.subRisks.taxResidency.action,/UK ties/);
 });
 test('covered corridor still uses certificate schedule',()=>{
   const e=employee({homeCountry:'Canada',hostRegion:'India',daysUsed:15});

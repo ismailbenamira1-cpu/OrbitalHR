@@ -13,6 +13,9 @@ export async function createAuthenticatedSandboxSchedule({sql,userId,attemptId,t
  });
  if(row.user_id!==userId||row.attempt_id!==attemptId)throw Error('Creation identity mismatch');
  const start=Number(row.start_epoch),end=Number(row.end_epoch),priceId=row.price_id;
+ // The current binding and reconciliation require a subscription ID. A future
+ // Stripe schedule has no subscription until it starts and cannot be recorded here.
+ if(start>Math.floor(Date.now()/1000))throw Error('Future schedule binding is unavailable');
  const attempt={userId,attemptId,plan:'founding',state:'reserved',customerId:row.customer_id,setupSessionId:row.setup_session_id};
  const evidence={userId,attemptId,recurringConsent:true,customerId:row.customer_id,setupSessionId:row.setup_session_id,setupIntentId:row.setup_intent_id,paymentMethodId:row.payment_method_id,priceId,start,end};
  return orchestrateSandboxSchedule({attempt,evidence,priceId,start,end,transport,gateway,claimCreation:gateway.claimCreation,createSchedule:transport.createSchedule,enabled,liveCheckoutEnabled});

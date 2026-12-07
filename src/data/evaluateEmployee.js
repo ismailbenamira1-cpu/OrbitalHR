@@ -30,7 +30,7 @@ export function evaluateEmployee(emp, allEmployees, eorMonthlyFee, orbitalMonthl
   if (rule.regionalPlaceholder) addAction('jurisdiction', 'WATCH', 'Identify actual destination country and verify national work, tax and social-security rules');
   if (visa.reviewRequired || visa.level !== 'OK') addAction('visa', visa.level, visa.reviewRequired ? visa.action : visa.level === 'BREACH' ? 'Urgently verify immigration expiry and regularise status or depart' : 'Review immigration permission and extension or departure options');
   if (!pe.reviewRequired && pe.level !== 'OK') addAction('pe', pe.level, 'Review employer PE exposure with corporate tax counsel');
-  if (!tax.reviewRequired && tax.level !== 'OK') addAction('taxResidency', tax.level, 'Review individual tax residency and filing obligations');
+  if (!tax.reviewRequired && tax.level !== 'OK') addAction('taxResidency', tax.level, tax.action);
   if (!ss.reviewRequired && ss.level !== 'OK') addAction('ss', ss.level, ss.action);
   const severity = { OK: 0, WATCH: 1, CRITICAL: 2, BREACH: 3 };
   complianceActions.sort((a, b) => severity[b.level] - severity[a.level]);
