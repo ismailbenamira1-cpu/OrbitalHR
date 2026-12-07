@@ -3,6 +3,7 @@ import test from 'node:test';
 import {FOUNDING_RECURRING_POLICY as policy} from '../supabase/functions/_shared/founding-recurring-policy.js';
 import {parseSandboxSetupCheckout,runSandboxSetupCheckout} from '../supabase/functions/_shared/run-sandbox-setup-checkout.js';
 import {handleCheckout} from '../functions/_shared/checkout-preview-handler.js';
+import {handleOffer} from '../functions/_shared/billing-offer-handler.js';
 
 const userId='11111111-1111-4111-8111-111111111111';
 const attemptId='22222222-2222-4222-8222-222222222222';
@@ -116,4 +117,19 @@ test('disabling setup on the schedule preview never exposes legacy founding chec
  const disabled={...env,BILLING_SETUP_SESSION_ENABLED:'false'};
  assert.equal((await handleCheckout(request,disabled,fetcher)).status,503);
  assert.deepEqual(calls,[]);
+});
+
+test('schedule preview cannot allocate a founding seat before legal readiness',async()=>{
+ const request=new Request(origin+'/api/billing/offer',{method:'POST',headers:{Origin:origin,Authorization:'Bearer token'}});
+ const calls=[];
+ const response=await handleOffer(request,{...env,BILLING_OFFER_TEST_ENABLED:'true'},async url=>{
+  if(url.endsWith('/auth/v1/user')) return Response.json({id:userId,aud:'authenticated',email_confirmed_at:'confirmed'});
+  if(url.includes('/manual_account_closures')) return Response.json([]);
+  calls.push(new URL(url).pathname);
+  if(url.endsWith('/has_current_legal_acceptance')) return Response.json(true);
+  if(url.endsWith('/has_current_dpa_execution')) return Response.json(false);
+  throw Error('Unexpected allocation');
+ });
+ assert.equal(response.status,403);
+ assert.deepEqual(calls,['/rest/v1/rpc/has_current_legal_acceptance','/rest/v1/rpc/has_current_dpa_execution']);
 });
