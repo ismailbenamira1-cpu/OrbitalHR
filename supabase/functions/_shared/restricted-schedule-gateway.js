@@ -12,6 +12,15 @@ export function restrictedScheduleGateway(sql, userId) {
   });
  }
  return Object.freeze({
+  claimSetupSession:({attemptId})=>sql.begin(async tx=>{
+   await tx`set local role orbital_schedule_caller`;
+   await tx`select set_config('request.jwt.claim.sub', ${userId}, true)`;
+   const rows=await tx`select billing_schedule_private.caller_claim_setup_session(${attemptId}::uuid) as claim`;
+   const claim=rows[0]?.claim;
+   if(rows.length!==1||!claim||typeof claim.created!=='boolean'||(claim.created&&!/^cus_[A-Za-z0-9]+$/.test(claim.customer_id||''))||(!claim.created&&claim.session_id!==null&&!/^cs_test_[A-Za-z0-9]+$/.test(claim.session_id||'')))throw Error('Invalid setup claim evidence');
+   return claim;
+  }),
+  recordSetupSession:({attemptId,sessionId})=>run(tx=>tx`select billing_schedule_private.caller_record_setup_session(${attemptId}::uuid,${sessionId}) as ok`),
   consent:({attemptId,version,hash,priceId})=>run(tx=>tx`select billing_schedule_private.caller_consent(${userId}::uuid,${attemptId}::uuid,${version},${hash},${priceId}) as ok`),
   customer:({attemptId,customerId,origin})=>run(tx=>tx`select billing_schedule_private.caller_customer(${userId}::uuid,${attemptId}::uuid,${customerId},${origin}) as ok`),
   setup:({attemptId,customerId,setupSessionId,setupIntentId,paymentMethodId,start,end})=>run(tx=>tx`select billing_schedule_private.caller_setup(${userId}::uuid,${attemptId}::uuid,${customerId},${setupSessionId},${setupIntentId},${paymentMethodId},pg_catalog.to_timestamp(${start}::double precision),pg_catalog.to_timestamp(${end}::double precision)) as ok`),
