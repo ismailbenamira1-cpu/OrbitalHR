@@ -11,6 +11,20 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
  }
  const id=(value,pattern)=>{if(!pattern.test(value||''))throw Error('Invalid Stripe identifier');return value;};
  return Object.freeze({
+  createCustomer:async ({attemptId,userId})=>{
+   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+   if(!uuid.test(attemptId||'')||!uuid.test(userId||''))throw Error('Invalid customer identity');
+   const body=new URLSearchParams({'metadata[orbital_user_id]':userId});
+   const c=await request('customers',{method:'POST',body:body.toString(),headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'orbital-customer-'+attemptId}});
+   if(c.object!=='customer'||c.deleted||c.metadata?.orbital_user_id!==userId)throw Error('Customer evidence mismatch');
+   id(c.id,/^cus_[A-Za-z0-9]+$/);
+   return c;
+  },
+  retrieveCustomer:async ({customerId,userId})=>{
+   const c=await request('customers/'+id(customerId,/^cus_[A-Za-z0-9]+$/));
+   if(c.object!=='customer'||c.deleted||c.id!==customerId||c.metadata?.orbital_user_id!==userId)throw Error('Customer evidence mismatch');
+   return c;
+  },
   createSetupSession:async ({attemptId,userId,customerId})=>{
    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
    if(!uuid.test(attemptId||'')||!uuid.test(userId||''))throw Error('Invalid setup identity');
