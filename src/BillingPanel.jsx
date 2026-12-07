@@ -22,7 +22,7 @@ function BillingAccount({session}){
  try{
  if(kind==='offer'){setAccepted(false);setOffer(await call('offer'));}
  else {
- const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:live||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'?'commercial-screening-v2':'founding-12-standard-v1'}:{});
+ const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted,termsVersion:offer.termsVersion,...(offer.recurringPolicy ? {recurringVersion:offer.recurringPolicy.version,priceId:offer.recurringPolicy.priceId} : {})}:{});
  const url=new URL(data.url);
  if(url.origin!==(kind==='checkout'?'https://checkout.stripe.com':'https://billing.stripe.com')||url.username||url.password)throw Error('Invalid billing link');
  window.location.assign(url.href);
@@ -38,9 +38,9 @@ function BillingAccount({session}){
  {account?.subscription_status==='none'&&<button disabled={busy} onClick={()=>action('offer')} className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">View subscription offer</button>}
  {offer?.plan==='waitlist'&&<p className="mt-3 text-sm">Founding offers are temporarily reserved. Please check again later.</p>}
  {['founding','standard'].includes(offer?.plan)&&<div className="mt-3 space-y-3 rounded-lg border p-4">
- <p className="font-semibold">{offer.plan==='founding'?'CAD $99/month for the first 12 paid months, then CAD $149/month':'CAD $149/month'}</p>
+ <p className="font-semibold">{offer.plan==='founding'?offer.recurringPolicy?'CAD $99/month founding subscription':'CAD $99/month for the first 12 paid months, then CAD $149/month':'CAD $149/month'}</p>
  {live&&<p className="text-sm text-slate-600">Up to 50 employee records. No setup fee or annual commitment. Cancel before renewal; access continues through the paid period. No routine refunds for used subscription periods, except where legally required or for billing errors.</p>}
- <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.{live?' I also accept the subscription conditions stated above.':''}</label>
+ <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>{offer.recurringPolicy?.text || 'I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.'}{live?' I also accept the subscription conditions stated above.':''}</label>
  <button disabled={live||!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{live?'Continue to secure checkout':'Continue to test checkout'}</button>
  </div>}
  {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}

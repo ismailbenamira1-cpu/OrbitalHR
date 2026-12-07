@@ -1,3 +1,4 @@
+import {FOUNDING_RECURRING_POLICY} from '../../supabase/functions/_shared/founding-recurring-policy.js';
 import {apiReply} from './security.js';
 import {previewConfig,productionBillingConfig,authenticatePreview,activateTrial} from './billing-preview.js';
 export async function handleOffer(request,env,fetcher=fetch){
@@ -14,6 +15,13 @@ export async function handleOffer(request,env,fetcher=fetch){
  if(!r.ok)throw Error('Allocation unavailable');
  const plan=await r.json();
  if(!['founding','standard','waitlist'].includes(plan))throw Error('Invalid allocation');
- return apiReply({plan,termsVersion:'founding-12-standard-v1'});
+ const legal = live || env.LEGAL_ACCEPTANCE_TEST_ENABLED === 'true';
+ const schedule = !live && plan === 'founding' && env.BILLING_SETUP_SESSION_ENABLED === 'true';
+ if (schedule && !legal) return apiReply({error:'Schedule offer unavailable'},503);
+ return apiReply({
+  plan,
+  termsVersion: legal ? 'commercial-screening-v2' : 'founding-12-standard-v1',
+  ...(schedule ? { recurringPolicy: FOUNDING_RECURRING_POLICY } : {})
+ });
  }catch{return apiReply({error:'Offer temporarily unavailable'},503);}
 }

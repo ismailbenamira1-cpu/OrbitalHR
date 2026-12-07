@@ -1,3 +1,4 @@
+import {FOUNDING_RECURRING_POLICY} from '../../supabase/functions/_shared/founding-recurring-policy.js';
 import {apiReply} from './security.js';
 import {previewConfig,authenticatePreview,productionBillingConfig} from './billing-preview.js';
 import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-checkout.js';
@@ -28,6 +29,16 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
  if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!==((live||env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true')?'commercial-screening-v2':'founding-12-standard-v1')) return apiReply({error:'Offer acceptance required'},400);
+ const schedule = body.plan === 'founding' && env.BILLING_SETUP_SESSION_ENABLED === 'true';
+ if (schedule) {
+  if (origin !== 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev' ||
+      env.BILLING_LIVE_CHECKOUT_ENABLED !== 'false' || env.LEGAL_ACCEPTANCE_TEST_ENABLED !== 'true') {
+   return apiReply({error:'Schedule checkout unavailable'},503);
+  }
+  if (body.recurringVersion !== FOUNDING_RECURRING_POLICY.version || body.priceId !== FOUNDING_RECURRING_POLICY.priceId) {
+   return apiReply({error:'Current recurring consent required'},400);
+  }
+ }
  // Opt-in rehearsal only; existing sandbox billing tests remain unaffected.
  if(!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true'){
   if(await rpc(config,'has_current_legal_acceptance',{p_user:user},fetcher)!==true)return apiReply({error:'Current legal acceptance required'},403);
@@ -39,16 +50,22 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
  if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
  if(!transactional&&await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
- // During the schedule rollout, uninitialized founding attempts must fail closed.
- if(a.plan==='founding'&&env.BILLING_SETUP_SESSION_ENABLED==='true'&&a.checkout_path!=='schedule')return apiReply({error:'Schedule consent and customer binding required'},503);
  // Schedule attempts must never fall back to subscription-mode Checkout.
- if(a.checkout_path==='schedule'){
-  if(live||origin!=='https://gate5-restricted-db-runtime.orbitalhr.pages.dev'||env.BILLING_LIVE_CHECKOUT_ENABLED!=='false'||env.BILLING_SETUP_SESSION_ENABLED!=='true'||!transactional||a.plan!=='founding'||a.stripe_session_id)return apiReply({error:'Schedule checkout unavailable'},503);
-  const response=await fetcher(STAGING+'/functions/v1/orbital-sandbox-setup-create',{method:'POST',headers:{Authorization:request.headers.get('authorization'),apikey:config.anon,'Content-Type':'application/json'},body:JSON.stringify({attemptId:a.attempt_id}),signal:AbortSignal.timeout(30000)});
-  if(!response.ok)return apiReply({error:'Setup requires reconciliation'},503);
-  const result=await response.json();
-  const destination=new URL(result.url);
-  if(destination.origin!=='https://checkout.stripe.com'||destination.username||destination.password)throw Error('Invalid setup destination');
+ if (schedule || a.checkout_path === 'schedule') {
+  if (!schedule || a.stripe_session_id || (a.checkout_path != null && a.checkout_path !== 'schedule')) {
+   return apiReply({error:'Schedule checkout unavailable'},503);
+  }
+  const response = await fetcher(STAGING + '/functions/v1/orbital-sandbox-setup-create', {
+   method:'POST',
+   headers:{Authorization:request.headers.get('authorization'),apikey:config.anon,'Content-Type':'application/json'},
+   body:JSON.stringify({attemptId:a.attempt_id,accepted:body.accepted,version:body.recurringVersion,priceId:body.priceId}),
+   signal:AbortSignal.timeout(60000),
+   redirect:'error'
+  });
+  if (!response.ok) return apiReply({error:'Setup requires reconciliation'},503);
+  const result = await response.json();
+  const destination = new URL(result.url);
+  if (destination.origin !== 'https://checkout.stripe.com' || destination.username || destination.password) throw Error('Invalid setup destination');
   return apiReply({url:destination.href});
  }
  if(a.stripe_session_id){

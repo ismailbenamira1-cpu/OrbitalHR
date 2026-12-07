@@ -1,5 +1,5 @@
 // Server-only authenticated setup initiation. No live Stripe operations.
-export async function initiateAuthenticatedSandboxSetup({userId,attemptId,gateway,transport,enabled=false,liveCheckoutEnabled=true}){
+export async function initiateAuthenticatedSandboxSetup({userId,attemptId,gateway,transport,expectedCustomerId=null,enabled=false,liveCheckoutEnabled=true}){
  if(enabled!==true||liveCheckoutEnabled!==false)throw Error('Sandbox setup disabled');
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  if(!uuid.test(userId||'')||!uuid.test(attemptId||''))throw Error('Verified identity required');
@@ -8,7 +8,7 @@ export async function initiateAuthenticatedSandboxSetup({userId,attemptId,gatewa
  const created=claim.created?await transport.createSetupSession({attemptId,userId,customerId:claim.customer_id}):null;
  const sessionId=created?.sessionId||claim.session_id;
  const session=await transport.retrieveSession(sessionId);
- if(session.id!==sessionId||session.livemode!==false||session.mode!=='setup'||session.status!=='open'||session.client_reference_id!==userId||session.metadata?.orbital_attempt_id!==attemptId||session.metadata?.orbital_plan!=='founding'||session.subscription!==null||session.payment_intent!==null||!/^cus_[A-Za-z0-9]+$/.test(session.customer||'')||(claim.created&&session.customer!==claim.customer_id))throw Error('Setup evidence mismatch');
+ if(session.id!==sessionId||session.livemode!==false||session.mode!=='setup'||session.status!=='open'||session.client_reference_id!==userId||session.metadata?.orbital_attempt_id!==attemptId||session.metadata?.orbital_plan!=='founding'||session.subscription!==null||session.payment_intent!==null||!/^cus_[A-Za-z0-9]+$/.test(session.customer||'')||(claim.created&&session.customer!==claim.customer_id)||(expectedCustomerId!==null&&session.customer!==expectedCustomerId))throw Error('Setup evidence mismatch');
  // Revalidate the Stripe customer on both initial and resumed setup paths.
  if(typeof transport.retrieveCustomer!=='function')throw Error('Customer verification unavailable');
  const customer=await transport.retrieveCustomer({customerId:session.customer,userId});

@@ -1,3 +1,4 @@
+import {FOUNDING_RECURRING_POLICY} from './founding-recurring-policy.js';
 // Dormant server-only sandbox transport. Never expose as a public proxy.
 // No entitlement changes; caller must supply trusted, persisted setup evidence.
 export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
@@ -11,6 +12,16 @@ export function sandboxScheduleTransport({secret,fetchImpl=fetch}){
  }
  const id=(value,pattern)=>{if(!pattern.test(value||''))throw Error('Invalid Stripe identifier');return value;};
  return Object.freeze({
+  verifyFoundingPrice:async ()=>{
+   const {priceId}=FOUNDING_RECURRING_POLICY;
+   const price=await request('prices/'+priceId);
+   if(price.id!==priceId||price.object!=='price'||price.product!=='prod_VdhlAIflvgb65d'||price.active!==true||
+      price.currency!=='cad'||price.unit_amount!==9900||price.type!=='recurring'||price.billing_scheme!=='per_unit'||
+      price.recurring?.interval!=='month'||price.recurring?.interval_count!==1||price.recurring?.usage_type!=='licensed'){
+    throw Error('Unexpected founding price');
+   }
+   return true;
+  },
   createCustomer:async ({attemptId,userId})=>{
    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
    if(!uuid.test(attemptId||'')||!uuid.test(userId||''))throw Error('Invalid customer identity');

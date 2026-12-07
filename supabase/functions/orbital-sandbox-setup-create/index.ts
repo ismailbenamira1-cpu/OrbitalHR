@@ -1,5 +1,5 @@
 import postgres from 'npm:postgres@3.4.7';
-import {initiateAuthenticatedSandboxSetup} from '../_shared/authenticated-sandbox-setup.js';
+import {parseSandboxSetupCheckout,runSandboxSetupCheckout} from '../_shared/run-sandbox-setup-checkout.js';
 import {restrictedScheduleGateway} from '../_shared/restricted-schedule-gateway.js';
 import {sandboxScheduleTransport} from '../_shared/sandbox-schedule-transport.js';
 const url='https://clijflnmtyqjexocbjqq.supabase.co';
@@ -14,16 +14,18 @@ Deno.serve(async(req)=>{
  if(!res.ok)return reply(401,{error:'Verified sign-in required'});
  const user=await res.json();
  if(user.aud!=='authenticated'||!user.email_confirmed_at)return reply(401,{error:'Verified sign-in required'});
- const raw=await req.text();if(raw.length>1024)return reply(400,{error:'Invalid request'});
- const body=JSON.parse(raw);
- if(!body||Object.keys(body).length!==1||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.attemptId||''))return reply(400,{error:'Invalid request'});
+ const raw=await req.text();
+ if(raw.length>1024)return reply(400,{error:'Invalid request'});
+ let checkout;
+ try{checkout=parseSandboxSetupCheckout(JSON.parse(raw));}catch{return reply(400,{error:'Invalid request'});}
+ if(!checkout)return reply(400,{error:'Current recurring consent required'});
  const password=Deno.env.get('BILLING_STAGING_DB_PASSWORD');
  const secret=Deno.env.get('BILLING_SCHEDULE_STRIPE_TEST_KEY');
  if(!password||!secret)return reply(503,{error:'Unavailable'});
  const transport=sandboxScheduleTransport({secret});
  const sql=postgres({host:'aws-1-ca-central-1.pooler.supabase.com',port:6543,database:'postgres',username:'orbital_schedule_server.clijflnmtyqjexocbjqq',password,ssl:{rejectUnauthorized:true},prepare:false,max:1,connect_timeout:10,idle_timeout:5});
  try{
- const result=await initiateAuthenticatedSandboxSetup({userId:user.id,attemptId:body.attemptId,transport,gateway:restrictedScheduleGateway(sql,user.id),enabled:true,liveCheckoutEnabled:false});
+ const result=await runSandboxSetupCheckout({userId:user.id,checkout,transport,gateway:restrictedScheduleGateway(sql,user.id),enabled:true,liveCheckoutEnabled:false});
  return reply(200,result);
  }finally{await sql.end({timeout:5});}
  }catch{return reply(503,{error:'Setup requires reconciliation'});}

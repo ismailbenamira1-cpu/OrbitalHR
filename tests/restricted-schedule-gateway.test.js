@@ -34,9 +34,9 @@ for(const [method,args,name,values] of cases){
  }
  });
 }
-test('restricted gateway rejects invalid identity and exposes only seven operations',()=>{
+test('restricted gateway rejects invalid identity and exposes only the restricted operations',()=>{
  const f=fixture();for(const id of ['',null,'not-a-uuid'])assert.throws(()=>restrictedScheduleGateway(f.sql,id),/identity/);
- const g=restrictedScheduleGateway(f.sql,user);assert.ok(Object.isFrozen(g));assert.deepEqual(Object.keys(g).sort(),['claimCreation','claimSetupSession','consent','customer','recordSetupSession','schedule','setup']);assert.equal(f.calls.length,0);
+ const g=restrictedScheduleGateway(f.sql,user);assert.ok(Object.isFrozen(g));assert.deepEqual(Object.keys(g).sort(),['claimCreation','claimSetupSession','consent','customer','loadInitialization','recordSetupSession','schedule','setup']);assert.equal(f.calls.length,0);
 });
 
 test('setup claim binds authenticated identity and validates result',async()=>{
