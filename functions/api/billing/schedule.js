@@ -1,5 +1,6 @@
 import {apiReply,readLimitedJson} from '../../_shared/security.js';
 import {authenticatePreview,previewConfig} from '../../_shared/billing-preview.js';
+const sandboxSwitches=new Set(['BILLING_SCHEDULE_CREATION_ENABLED','BILLING_PENDING_SCHEDULE_ENABLED','BILLING_SCHEDULE_WEBHOOK_ENABLED']);
 
 export async function handleSandboxSchedule(request,env,fetcher=fetch){
  const origin='https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
@@ -25,6 +26,13 @@ export async function handleSandboxSchedule(request,env,fetcher=fetch){
    if(/^sub_sched_[A-Za-z0-9]+$/.test(evidence?.scheduleId??'')&&
       (evidence.subscriptionId===null||/^sub_[A-Za-z0-9]+$/.test(evidence.subscriptionId??''))){
     return apiReply({scheduled:true});
+   }
+  }
+  if(result.status===503){
+   const data=await result.json();
+   if(Array.isArray(data?.disabled)){
+    const disabled=data.disabled.filter(name=>sandboxSwitches.has(name));
+    if(disabled.length)return apiReply({error:'Disabled staging switches: '+disabled.join(', ')},503);
    }
   }
  }catch{}

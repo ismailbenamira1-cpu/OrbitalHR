@@ -37,4 +37,6 @@ test('schedule route forwards only the valid attempt and returns a confirmation'
  for(const options of [{status:503},{upstream:{scheduleId:'wrong',subscriptionId:null}}]){
   assert.equal((await handleSandboxSchedule(request(),env,fetcher(options))).status,503);
  }
+ const disabled=await handleSandboxSchedule(request(),env,fetcher({status:503,upstream:{disabled:['BILLING_SCHEDULE_WEBHOOK_ENABLED','UNEXPECTED']}}));
+ assert.deepEqual(await disabled.json(),{error:'Disabled staging switches: BILLING_SCHEDULE_WEBHOOK_ENABLED'});
 });
