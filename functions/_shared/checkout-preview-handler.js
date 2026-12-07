@@ -39,6 +39,16 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
  if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
  if(!transactional&&await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
+ // Schedule attempts must never fall back to subscription-mode Checkout.
+ if(a.checkout_path==='schedule'){
+  if(live||origin!=='https://gate5-restricted-db-runtime.orbitalhr.pages.dev'||env.BILLING_LIVE_CHECKOUT_ENABLED!=='false'||env.BILLING_SETUP_SESSION_ENABLED!=='true'||!transactional||a.plan!=='founding'||a.stripe_session_id)return apiReply({error:'Schedule checkout unavailable'},503);
+  const response=await fetcher(STAGING+'/functions/v1/orbital-sandbox-setup-create',{method:'POST',headers:{Authorization:request.headers.get('authorization'),apikey:config.anon,'Content-Type':'application/json'},body:JSON.stringify({attemptId:a.attempt_id}),signal:AbortSignal.timeout(30000)});
+  if(!response.ok)return apiReply({error:'Setup requires reconciliation'},503);
+  const result=await response.json();
+  const destination=new URL(result.url);
+  if(destination.origin!=='https://checkout.stripe.com'||destination.username||destination.password)throw Error('Invalid setup destination');
+  return apiReply({url:destination.href});
+ }
  if(a.stripe_session_id){
  if(a.checkout_origin!==origin) throw Error('Recovery origin mismatch');
  const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher,Date.now(),live);
