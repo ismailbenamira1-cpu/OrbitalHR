@@ -110,3 +110,10 @@ test('Pages fails closed on a legacy allocation, an invalid redirect or an upstr
   assert.ok(calls.every(path=>path.startsWith('/rest/')||path.startsWith('/functions/')));
  }
 });
+
+test('disabling setup on the schedule preview never exposes legacy founding checkout',async()=>{
+ const {request,fetcher,calls}=pages();
+ const disabled={...env,BILLING_SETUP_SESSION_ENABLED:'false'};
+ assert.equal((await handleCheckout(request,disabled,fetcher)).status,503);
+ assert.deepEqual(calls,[]);
+});

@@ -16,8 +16,8 @@ export async function handleOffer(request,env,fetcher=fetch){
  const plan=await r.json();
  if(!['founding','standard','waitlist'].includes(plan))throw Error('Invalid allocation');
  const legal = live || env.LEGAL_ACCEPTANCE_TEST_ENABLED === 'true';
- const schedule = !live && plan === 'founding' && env.BILLING_SETUP_SESSION_ENABLED === 'true';
- if (schedule && !legal) return apiReply({error:'Schedule offer unavailable'},503);
+ const schedule = !live && plan === 'founding' && env.BILLING_PREVIEW_ORIGIN === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
+ if (schedule && (!legal || env.BILLING_SETUP_SESSION_ENABLED !== 'true' || env.BILLING_LIVE_CHECKOUT_ENABLED !== 'false')) return apiReply({error:'Schedule offer unavailable'},503);
  return apiReply({
   plan,
   termsVersion: legal ? 'commercial-screening-v2' : 'founding-12-standard-v1',

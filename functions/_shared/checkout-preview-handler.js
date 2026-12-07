@@ -5,6 +5,7 @@ import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-check
 import {LIVE_BILLING_PRICES} from './billing-live-prices.js';
 import {BILLING_PRICES} from './billing-prices.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
+const SCHEDULE_ORIGIN='https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
 async function rpc(config,name,args,fetcher) {
  const r=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(7500)});
  if(!r.ok) throw Error('Database request failed');
@@ -29,9 +30,9 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
  if(!body||body.accepted!==true||!Object.hasOwn(prices,body.plan)||body.termsVersion!==((live||env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true')?'commercial-screening-v2':'founding-12-standard-v1')) return apiReply({error:'Offer acceptance required'},400);
- const schedule = body.plan === 'founding' && env.BILLING_SETUP_SESSION_ENABLED === 'true';
+ const schedule = body.plan === 'founding' && (origin === SCHEDULE_ORIGIN || env.BILLING_SETUP_SESSION_ENABLED === 'true');
  if (schedule) {
-  if (origin !== 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev' ||
+  if (origin !== SCHEDULE_ORIGIN || env.BILLING_SETUP_SESSION_ENABLED !== 'true' ||
       env.BILLING_LIVE_CHECKOUT_ENABLED !== 'false' || env.LEGAL_ACCEPTANCE_TEST_ENABLED !== 'true') {
    return apiReply({error:'Schedule checkout unavailable'},503);
   }
