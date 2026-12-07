@@ -19,4 +19,18 @@ test('signed full initial invoice reconciles only against trusted binding',async
  await assert.rejects(reconcileSandboxWebhook({...args,loadBinding:async()=>null}));assert.equal(calls,1);
  await assert.rejects(reconcileSandboxWebhook({...args,loadBinding:async()=>({...binding,customerId:'cus_other'})}));assert.equal(calls,1);
  await assert.rejects(reconcileSandboxWebhook({...args,reconcile:async()=>false}));
+ const metadata={orbital_attempt_id:'a',orbital_plan:'founding'};
+ const schedule={id:'sub_sched_test',livemode:false,customer:'cus_test',status:'active',subscription:'sub_test',end_behavior:'cancel',current_phase:{start_date:start,end_date:end},phases:[{start_date:start,end_date:end,items:[{price:'price_test',quantity:1}]}]};
+ const subscription={id:'sub_test',livemode:false,customer:'cus_test',status:'active',schedule:schedule.id,metadata,cancel_at:end,cancel_at_period_end:false,collection_method:'charge_automatically',items:{has_more:false,data:[{quantity:1,price:{id:'price_test',currency:'cad',unit_amount:9900,recurring:{interval:'month',interval_count:1}}}]}};
+ let promotions=0;
+ const pending={...args,transport:{...transport,retrieveSubscription:async()=>subscription,retrieveSchedule:async()=>schedule},loadBinding:async()=>null,
+  loadPendingBinding:async(s,c)=>{assert.equal(s,schedule.id);assert.equal(c,'cus_test');return {...binding,subscriptionId:null};},
+  reconcile:async e=>{assert.equal(e.pending,true);assert.equal(e.subscriptionId,'sub_test');promotions++;return true;}};
+ assert.deepEqual(await reconcileSandboxWebhook(pending),{status:'reconciled'});
+ subscription.metadata={...metadata,orbital_attempt_id:'wrong'};
+ await assert.rejects(reconcileSandboxWebhook(pending),/Pending schedule evidence unavailable/);
+ subscription.metadata=metadata;
+ schedule.end_behavior='release';
+ await assert.rejects(reconcileSandboxWebhook(pending),/Founding schedule requires review/);
+ assert.equal(promotions,1);
 });

@@ -23,7 +23,7 @@ Deno.serve(async(req)=>{
  const transport=sandboxScheduleTransport({secret});
  const sql=postgres({host:'aws-1-ca-central-1.pooler.supabase.com',port:6543,database:'postgres',username:'orbital_schedule_server.clijflnmtyqjexocbjqq',password,ssl:{rejectUnauthorized:true},prepare:false,max:1,connect_timeout:10,idle_timeout:5});
  try{
- const result=await createAuthenticatedSandboxSchedule({sql,userId:user.id,attemptId:body.attemptId,transport,gateway:restrictedScheduleGateway(sql,user.id),enabled:true,liveCheckoutEnabled:false});
+ const result=await createAuthenticatedSandboxSchedule({sql,userId:user.id,attemptId:body.attemptId,transport,gateway:restrictedScheduleGateway(sql,user.id),enabled:true,liveCheckoutEnabled:false,pendingEnabled:Deno.env.get('BILLING_PENDING_SCHEDULE_ENABLED')==='true'});
  return reply(200,result);
  }finally{await sql.end({timeout:5});}
  }catch{return reply(503,{error:'Creation requires reconciliation'});}

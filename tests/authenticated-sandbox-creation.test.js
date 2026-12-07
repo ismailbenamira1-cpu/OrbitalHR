@@ -6,4 +6,5 @@ test('a schedule starting after the trial is left unclaimed until pending schedu
  const row={user_id:userId,attempt_id:attemptId,start_epoch:Math.floor(Date.now()/1000)+3600};
  const sql={begin:async fn=>fn(async()=>[row])};
  await assert.rejects(create({sql,userId,attemptId,enabled:true,liveCheckoutEnabled:false}),/Future schedule binding is unavailable/);
+ await assert.rejects(create({sql,userId,attemptId,enabled:true,liveCheckoutEnabled:false,pendingEnabled:true,gateway:{canBindPendingSchedule:async()=>false}}),/Future schedule binding is unavailable/);
 });

@@ -16,6 +16,30 @@ function fixture(){
  const args={attempt:{userId,attemptId,customerId,setupSessionId,plan:'founding',state:'reserved'},evidence:{userId,attemptId,customerId,setupSessionId,setupIntentId,paymentMethodId,priceId,start,end,recurringConsent:true},priceId,start,end,transport,gateway,claimCreation:async()=>{calls.push('creation claim');return true;},createSchedule:transport.createSchedule,enabled:true,liveCheckoutEnabled:false};
  return {args,calls,objects};
 }
+test('a future schedule is verified and bound before Stripe creates a subscription',async()=>{
+ const f=fixture();
+ const schedule=f.objects['subscription_schedules'];
+ schedule.status='not_started';
+ schedule.subscription=null;
+ schedule.current_phase=null;
+ schedule.default_settings={collection_method:'charge_automatically',default_payment_method:f.args.evidence.paymentMethodId};
+ schedule.phases[0].metadata={orbital_attempt_id:f.args.attempt.attemptId,orbital_plan:'founding'};
+ f.args.pendingEnabled=true;
+ f.args.gateway.pendingSchedule=async evidence=>{
+  assert.deepEqual(evidence,{attemptId:f.args.attempt.attemptId,scheduleId:schedule.id});
+  f.calls.push('pending binding');return true;
+ };
+ assert.deepEqual(await orchestrateSandboxSchedule(f.args),{scheduleId:schedule.id,subscriptionId:null});
+ assert.ok(!f.calls.some(path=>path.startsWith('subscriptions/')));
+ assert.equal(f.calls.at(-1),'pending binding');
+ for(const changes of [{pendingEnabled:false}, {phase:{start_date:1}}, {phase:{metadata:{}}}, {phase:{default_payment_method:'pm_other'}}]){
+  const previous={...schedule.phases[0]};
+  Object.assign(schedule.phases[0],changes.phase);
+  await assert.rejects(orchestrateSandboxSchedule({...f.args,pendingEnabled:changes.pendingEnabled??true}),/Pending schedule evidence mismatch/);
+  schedule.phases[0]=previous;
+ }
+ assert.equal(f.calls.filter(line=>line==='pending binding').length,1);
+});
 test('integrated mocked sandbox orchestration verifies before binding',async()=>{
  const f=fixture();assert.deepEqual(await orchestrateSandboxSchedule(f.args),{scheduleId:'sub_sched_x',subscriptionId:'sub_x'});
  assert.deepEqual(f.calls,['checkout/sessions/cs_test_x','setup_intents/seti_x','payment_methods/pm_x','setup binding','creation claim','subscription_schedules','subscription_schedules/sub_sched_x','subscriptions/sub_x','schedule binding']);

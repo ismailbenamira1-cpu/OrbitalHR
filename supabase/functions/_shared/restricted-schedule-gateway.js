@@ -15,6 +15,8 @@ export function restrictedScheduleGateway(sql, userId) {
   return true;
  });
  return Object.freeze({
+  canBindPendingSchedule:()=>run(tx=>tx`select coalesce(has_function_privilege(current_user,to_regprocedure('billing_schedule_private.caller_bind_pending_schedule(uuid,text)'),'execute'),false) as ok`),
+  pendingSchedule:({attemptId,scheduleId})=>run(tx=>tx`select billing_schedule_private.caller_bind_pending_schedule(${attemptId}::uuid,${scheduleId}) as ok`),
   loadCompletedSetup:({sessionId,version,priceId})=>withCaller(async tx=>{
    const rows=await tx`select billing_schedule_private.caller_load_completed_setup(${sessionId},${version},${priceId}) as evidence`;
    if(rows.length!==1||!rows[0]?.evidence)throw Error('Completed setup evidence unavailable');
