@@ -4,7 +4,11 @@ pages_build_output_dir = "dist"
 compatibility_flags = ["nodejs_compat"]
 # Fresh preview build after frontend environment correction.
 
-[vars]
+[env.preview.vars]
 VITE_SUPABASE_URL = "https://clijflnmtyqjexocbjqq.supabase.co"
 VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsaWpmbG5tdHlxamV4b2NianFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NzQ0NTQsImV4cCI6MjExMDM1MDQ1NH0.SkLfChEZmsYbe_uYFRl_uyBDciCWj2_r8TbRRNBOKy4"
 BILLING_SCHEDULE_DB_TEST_ENABLED = "true"
+BILLING_SETUP_SESSION_ENABLED = "true"
+VITE_BILLING_PREVIEW_ENABLED = "true"
+VITE_LEGAL_ACCEPTANCE_TEST_ENABLED = "true"
+LEGAL_PUBLISHED_SNAPSHOT_JSON = '{"id":"commercial-2026-12-01-v2","termsSha":"953ba828969970d0bc31e4c98f77d1ea7a64cbe8e73c6759e79e8851f2cef127","privacySha":"44d919e4336d4227f81b5cf0843c170d4048db00e3ae47a9137cf6d00cc74d70"}'
