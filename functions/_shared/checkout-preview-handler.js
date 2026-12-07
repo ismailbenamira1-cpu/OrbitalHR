@@ -39,6 +39,8 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(!a||a.plan!==body.plan) return apiReply({error:'Offer changed; review before accepting',plan:a?.plan},409);
  if(a.state!=='reserved') return apiReply({error:'Existing checkout requires reconciliation'},409);
  if(!transactional&&await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
+ // During the schedule rollout, uninitialized founding attempts must fail closed.
+ if(a.plan==='founding'&&env.BILLING_SETUP_SESSION_ENABLED==='true'&&a.checkout_path!=='schedule')return apiReply({error:'Schedule consent and customer binding required'},503);
  // Schedule attempts must never fall back to subscription-mode Checkout.
  if(a.checkout_path==='schedule'){
   if(live||origin!=='https://gate5-restricted-db-runtime.orbitalhr.pages.dev'||env.BILLING_LIVE_CHECKOUT_ENABLED!=='false'||env.BILLING_SETUP_SESSION_ENABLED!=='true'||!transactional||a.plan!=='founding'||a.stripe_session_id)return apiReply({error:'Schedule checkout unavailable'},503);
