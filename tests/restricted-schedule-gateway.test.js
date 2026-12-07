@@ -4,10 +4,11 @@ import {restrictedScheduleGateway} from '../supabase/functions/_shared/restricte
 const user='11111111-1111-4111-8111-111111111111', attemptId='22222222-2222-4222-8222-222222222222';
 function fixture(rows=[{ok:true}]){
  const calls=[]; let commits=0,rollbacks=0;
- const sql={begin:async fn=>{try{const result=await fn(async(strings,...values)=>{calls.push({query:strings.join('?'),values});return strings.join('').includes(' as ok')?rows:[];});commits++;return result;}catch(e){rollbacks++;throw e;}}};
+ const sql={begin:async fn=>{try{const result=await fn(async(strings,...values)=>{calls.push({query:strings.join('?'),values});return strings.join('').match(/ as (ok|claim)/)?rows:[];});commits++;return result;}catch(e){rollbacks++;throw e;}}};
  return {sql,calls,counts:()=>({commits,rollbacks})};
 }
 const cases=[
+ ['recordSetupSession',{attemptId,sessionId:'cs_test_x'},'caller_record_setup_session',[attemptId,'cs_test_x']],
  ['consent',{attemptId,version:'v1',hash:'hash',priceId:'price_test'},'caller_consent',[user,attemptId,'v1','hash','price_test']],
  ['customer',{attemptId,customerId:'cus_test',origin:'test'},'caller_customer',[user,attemptId,'cus_test','test']],
  ['setup',{attemptId,customerId:'cus_test',setupSessionId:'cs_test_x',setupIntentId:'seti_x',paymentMethodId:'pm_x',start:100,end:200},'caller_setup',[user,attemptId,'cus_test','cs_test_x','seti_x','pm_x',100,200]],
@@ -33,7 +34,17 @@ for(const [method,args,name,values] of cases){
  }
  });
 }
-test('restricted gateway rejects invalid identity and exposes only five operations',()=>{
+test('restricted gateway rejects invalid identity and exposes only seven operations',()=>{
  const f=fixture();for(const id of ['',null,'not-a-uuid'])assert.throws(()=>restrictedScheduleGateway(f.sql,id),/identity/);
- const g=restrictedScheduleGateway(f.sql,user);assert.ok(Object.isFrozen(g));assert.deepEqual(Object.keys(g).sort(),['claimCreation','consent','customer','schedule','setup']);assert.equal(f.calls.length,0);
+ const g=restrictedScheduleGateway(f.sql,user);assert.ok(Object.isFrozen(g));assert.deepEqual(Object.keys(g).sort(),['claimCreation','claimSetupSession','consent','customer','recordSetupSession','schedule','setup']);assert.equal(f.calls.length,0);
+});
+
+test('setup claim binds authenticated identity and validates result',async()=>{
+ for(const claim of [{created:true,customer_id:'cus_test'},{created:false,session_id:'cs_test_x'},{created:false,session_id:null}]){
+ const f=fixture([{claim}]);assert.deepEqual(await restrictedScheduleGateway(f.sql,user).claimSetupSession({attemptId}),claim);
+ assert.deepEqual(f.calls[1].values,[user]);assert.deepEqual(f.calls[2].values,[attemptId]);assert.match(f.calls[2].query,/caller_claim_setup_session/);
+ }
+ for(const rows of [[],[{claim:{created:true,customer_id:'invalid'}}],[{claim:{created:false,session_id:'cs_live_x'}}]]){
+ const f=fixture(rows);await assert.rejects(restrictedScheduleGateway(f.sql,user).claimSetupSession({attemptId}),/Invalid setup claim/);assert.equal(f.counts().rollbacks,1);
+ }
 });
