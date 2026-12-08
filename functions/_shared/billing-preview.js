@@ -56,3 +56,15 @@ export function productionBillingConfig(env,request) {
  if(!env.BILLING_PRODUCTION_ANON_KEY||!env.BILLING_PRODUCTION_SERVICE_ROLE_KEY)return null;
  return {url,anon:env.BILLING_PRODUCTION_ANON_KEY,service:env.BILLING_PRODUCTION_SERVICE_ROLE_KEY};
 }
+
+// Paid access must have a working invoice and lifecycle pipeline before offering Checkout.
+export function liveStandardCheckoutEnabled(env) {
+  return env.BILLING_LIVE_CHECKOUT_ENABLED === 'true' &&
+    env.BILLING_LIVE_STANDARD_CHECKOUT_ENABLED === 'true' &&
+    env.BILLING_LIVE_OFFER_ENABLED === 'true' &&
+    env.BILLING_LIVE_WEBHOOK_ENABLED === 'true' &&
+    env.BILLING_LIVE_RECONCILIATION_ENABLED === 'true' &&
+    env.BILLING_LIVE_LIFECYCLE_ENABLED === 'true' &&
+    /^(?:sk|rk)_live_/.test(env.STRIPE_LIVE_SECRET_KEY || '') &&
+    Boolean(env.STRIPE_LIVE_WEBHOOK_SECRET);
+}
