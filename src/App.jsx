@@ -696,6 +696,11 @@ const generateAiBrief = async (employee) => {
             <p className="rounded-lg border border-amber-300/40 bg-amber-100/10 px-3 py-2 text-sm text-amber-100" role="note">
               Screening only — not legal advice, immigration/work authorization, a tax determination, or confirmation of social-security compliance. Country-specific facts and qualified adviser review are required before decisions.
             </p>
+            {window.location.origin === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev' && (
+              <p className="rounded-lg border border-amber-300/40 bg-amber-100/10 px-3 py-2 text-sm font-semibold text-amber-100" role="note">
+                Restricted demo. Use fictional employee records only.
+              </p>
+            )}
           </div>
 
           <form
