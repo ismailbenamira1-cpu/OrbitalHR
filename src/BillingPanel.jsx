@@ -61,7 +61,7 @@ function BillingAccount({session}){
  try{
  if(kind==='offer'){setAccepted(false);setOffer(await call('offer'));}
  else {
- const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:live||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'?'commercial-screening-v2':'founding-12-standard-v1'}:{});
+ const data=await call(kind,kind==='checkout'?{plan:offer.plan,accepted:true,termsVersion:live?offer.termsVersion:import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'?'commercial-screening-v2':'founding-12-standard-v1'}:{});
  const url=new URL(data.url);
  if(url.origin!==(kind==='checkout'?'https://checkout.stripe.com':'https://billing.stripe.com')||url.username||url.password)throw Error('Invalid billing link');
  window.location.assign(url.href);
@@ -82,9 +82,9 @@ function BillingAccount({session}){
    : 'CAD $149/month'}</p>
  {live&&offer.plan==='founding'&&<p className="text-sm text-slate-600">The Founding subscription ends after its scheduled term. The CAD $149/month Standard plan requires separate acceptance and a new Checkout.</p>}
  {live&&<p className="text-sm text-slate-600">Up to 50 employee records. No setup fee or annual commitment. Cancel before renewal; access continues through the paid period. No routine refunds for used subscription periods, except where legally required or for billing errors.</p>}
- {live?<p role="status" className="text-sm text-slate-600">Live Checkout is unavailable. You can still view your subscription status.</p>:<>
-  <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.</label>
-  <button disabled={!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Continue to test checkout</button>
+ {(!live||offer.plan==='standard'&&offer.termsVersion==='commercial-screening-v2')&&<>
+  <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>{live?'I agree to the CAD $149 monthly subscription and the terms stated above, including any applicable taxes.':'I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.'}</label>
+  <button disabled={!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{live?'Continue to secure Checkout':'Continue to test checkout'}</button>
  </>}
  </div>}
  {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
