@@ -15,11 +15,14 @@ begin
   organization := public.lock_checkout_readiness(p_user);
   if exists (
     select 1 from public.organizations
-    where id = organization and verified_company_key = 'internal:orbitalhr-employee-pilot'
+    where id = organization and verified_company_key like 'internal:%'
   ) then
     raise exception 'Internal pilot is not eligible for paid Checkout';
   end if;
 
+  if not pg_catalog.pg_try_advisory_xact_lock(724107, pg_catalog.hashtext(p_user::text)) then
+    raise exception 'Closure coordination busy' using errcode = '55P03';
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(8675309);
   select * into account from public.billing_accounts where user_id = p_user for update;
   if not found or account.subscription_status is distinct from 'none'
