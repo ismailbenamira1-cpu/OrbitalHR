@@ -41,7 +41,8 @@ function SubscriptionStatus({userId}){
  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Billing">
   <h2 className="text-lg font-bold text-slate-900">Subscription</h2>
   <p role="status" className="mt-2 text-sm text-slate-600">{status}</p>
-  <p className="mt-2 text-sm text-slate-600">Live Checkout is unavailable.</p>
+  <h3 className="mt-4 font-semibold text-slate-900">Standard Checkout</h3>
+  <p className="mt-1 text-sm text-slate-600">CAD $149/month. Live Checkout is unavailable.</p>
  </section>;
 }
 function BillingAccount({session}){

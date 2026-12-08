@@ -2,7 +2,8 @@ import React,{useEffect,useState} from 'react';
 import LegalAcceptanceControls from './LegalAcceptanceControls.jsx';
 export default function LegalAcceptancePanel({accessToken}){
  const [release,setRelease]=useState(null),[accepted,setAccepted]=useState(false),[canAccept,setCanAccept]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const production=import.meta.env.VITE_LEGAL_ACCEPTANCE_PRODUCTION_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://icqxruzjlnykxvpgzoyh.supabase.co'&&window.location.origin==='https://orbitalhr.pages.dev';
+ // The production API verifies eligibility and the release before enabling acceptance.
+ const production=window.location.origin==='https://orbitalhr.pages.dev';
  const enabled=production||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'&&window.location.origin==='https://gate5-billing-foundation.orbitalhr.pages.dev';
  async function call(body,signal){
   const res=await fetch('/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(body),signal});

@@ -281,6 +281,7 @@ function CopilotPanel({ session, onSignIn }) {
 export default function App() {
   const [session, setSession] = useState(null);
   const commercialRoster = true;
+  const productionWorkspace = window.location.origin === 'https://orbitalhr.pages.dev';
   const [onboarding,setOnboarding] = useState(null);
   const rosterReady = !!session?.access_token && onboarding?.token === session.access_token && onboarding.ready === true;
   const pilotStatus = onboarding?.token === session?.access_token ? onboarding?.pilotStatus : null;
@@ -660,6 +661,10 @@ const generateAiBrief = async (employee) => {
               Export CSV
             </button>
 
+            {productionWorkspace && <a href="#company-setup"
+              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700">
+              Billing &amp; legal
+            </a>}
             {session ? (
               <button
                 onClick={() => supabase?.auth.signOut()}
@@ -783,8 +788,26 @@ const generateAiBrief = async (employee) => {
 
       {/* Main Workspace */}
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-        {session?.access_token && window.location.origin==='https://orbitalhr.pages.dev' && <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>}
-        <BillingPanel session={session} />
+        {productionWorkspace ? (
+          <section id="company-setup" aria-labelledby="company-setup-title" className="scroll-mt-6 space-y-3">
+            <h2 id="company-setup-title" className="text-xl font-bold text-slate-900">Billing &amp; legal</h2>
+            {session?.access_token ? (
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>
+                <BillingPanel session={session} />
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+                <p className="text-sm text-slate-700">Sign in to review the legal documents and view your subscription status.</p>
+                <p className="text-sm text-slate-600">Standard plan · CAD $149/month. Live Checkout is unavailable.</p>
+                <button type="button" onClick={() => setShowAuthModal(true)}
+                  className="rounded-lg bg-indigo-700 px-3.5 py-2 text-sm font-medium text-white">
+                  Sign in for billing and legal
+                </button>
+              </div>
+            )}
+          </section>
+        ) : <BillingPanel session={session} />}
         {passwordPreview && session?.user?.email_confirmed_at && <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
           <button type="button" className="text-sm font-semibold text-indigo-700" onClick={()=>{setShowPasswordSetup(v=>!v);setAuthPassword('');setPasswordStatus('');}}>Set or change sign-in password</button>
           {showPasswordSetup && <form className="space-y-2" onSubmit={e=>{e.preventDefault();handlePasswordAction('save');}}>
@@ -959,8 +982,9 @@ const generateAiBrief = async (employee) => {
             </div>
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
               {internalPilot ? 'Internal pilot: enter an employee reference in the format EMP-0001. The pilot supports Canada to United Kingdom and up to five records.'
-                : pilotStatus === 'blocked' ? 'Internal pilot access is inactive.'
+                : pilotStatus === 'blocked' ? 'Internal pilot access is inactive. Complete legal acceptance under Billing & legal and wait for pilot approval before entering employee records.'
                 : session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification and explicit operator clearance. Do not enter real employee data yet. Free text and travel details may still identify people.'
+                : productionWorkspace && rosterReady ? 'Your company has roster clearance. Enter only the employee details authorized for your organization.'
                 : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
