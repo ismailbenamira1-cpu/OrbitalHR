@@ -15,6 +15,20 @@ export async function readLimitedJson(request, maxBytes = 100000) {
   if (new TextEncoder().encode(raw).length > maxBytes) return { error: apiReply({ success: false, error: 'Request is too large.' }, 413) };
   try { return { body: JSON.parse(raw) }; } catch { return { error: apiReply({ success: false, error: 'Invalid JSON request.' }, 400) }; }
 }
+
+export async function getInternalPilotStatus(url, anonKey, bearer, fetcher = fetch) {
+  const response = await fetcher(url + '/rest/v1/rpc/internal_pilot_status', {
+    method: 'POST',
+    headers: { apikey: anonKey, Authorization: bearer, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(7500),
+  });
+  if (!response.ok) throw Error('Internal pilot verification unavailable');
+  const status = await response.json();
+  if (!['standard', 'active', 'blocked'].includes(status)) throw Error('Invalid internal pilot status');
+  return status;
+}
+
 export async function authorizeAi(request, env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
@@ -37,9 +51,22 @@ export async function authorizeAi(request, env) {
   } catch {
     return { error: apiReply({ success: false, error: 'Authentication service temporarily unavailable.' }, 503) };
   }
-  // Staging billing is fail-closed; production authorization remains unchanged.
+  let internalPilot = false;
+  if (new URL(request.url).origin === 'https://orbitalhr.pages.dev') {
+    if (url !== 'https://icqxruzjlnykxvpgzoyh.supabase.co') return {error:apiReply({success:false,error:'Screening unavailable.'},503)};
+    try {
+      const status = await getInternalPilotStatus(url, key, bearer);
+      if (status === 'blocked' || (status === 'active' && !user.email_confirmed_at)) {
+        return {error:apiReply({success:false,error:'Internal pilot access is inactive.'},403)};
+      }
+      internalPilot = status === 'active';
+    } catch {
+      return {error:apiReply({success:false,error:'Internal pilot verification unavailable.'},503)};
+    }
+  }
+
   const liveBilling=env.BILLING_LIVE_ENFORCEMENT_ENABLED==='true';
-  if (liveBilling || url.replace(/\/$/,'') === 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true') {
+  if (!internalPilot && (liveBilling || url.replace(/\/$/,'') === 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true')) {
     if ((liveBilling ? url !== 'https://icqxruzjlnykxvpgzoyh.supabase.co' || new URL(request.url).origin !== 'https://orbitalhr.pages.dev' : url.replace(/\/$/,'') !== 'https://clijflnmtyqjexocbjqq.supabase.co' || env.BILLING_ENFORCEMENT_TEST_ENABLED !== 'true') || !user.email_confirmed_at) return {error:apiReply({success:false,error:'Billing preview unavailable.'},503)};
     try {
       const response=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/has_billing_entitlement',{method:'POST',headers:{apikey:key,Authorization:bearer,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(7500)});

@@ -172,10 +172,31 @@ test('production onboarding requires explicit operator clearance and fails close
  const production={...env,SUPABASE_URL:db,VITE_SUPABASE_URL:db,BILLING_PRODUCTION_SUPABASE_URL:db,BILLING_PRODUCTION_ANON_KEY:'anon',BILLING_PRODUCTION_SERVICE_ROLE_KEY:'service',LEGAL_ACCEPTANCE_PRODUCTION_ENABLED:'true'};
  for(const clearance of [true,false,null,{}]){
  const m=mock();
- const fetcher=async(u,o)=>u.endsWith('/has_operator_clearance')?json(clearance,clearance===null?503:200):m.fetcher(u,o);
+ const fetcher=async(u,o)=>u.endsWith('/internal_pilot_status')?json('standard'):u.endsWith('/has_operator_clearance')?json(clearance,clearance===null?503:200):m.fetcher(u,o);
  const response=await handleLegalAcceptance(req({action:'onboarding'},prod),production,fetcher);
  if(typeof clearance!=='boolean'){assert.equal(response.status,503);continue;}
  assert.equal(response.status,200);
  assert.deepEqual(await response.json(),{legalAccepted:true,dpaExecuted:true,operatorCleared:clearance,legalReady:clearance});
+ }
+});
+
+test('production returns the authenticated pilot status without consulting customer clearance', async () => {
+ const prod='https://orbitalhr.pages.dev', db='https://icqxruzjlnykxvpgzoyh.supabase.co';
+ const production={...env,SUPABASE_URL:db,VITE_SUPABASE_URL:db,BILLING_PRODUCTION_SUPABASE_URL:db,BILLING_PRODUCTION_ANON_KEY:'anon',BILLING_PRODUCTION_SERVICE_ROLE_KEY:'service',LEGAL_ACCEPTANCE_PRODUCTION_ENABLED:'true'};
+ for (const status of ['active', 'blocked', 'unexpected']) {
+  const m = mock();
+  const fetcher = async (url, options) => {
+   if (!url.includes('/rpc/')) return m.fetcher(url, options);
+   assert.ok(url.endsWith('/internal_pilot_status'));
+   assert.equal(options.headers.Authorization, 'Bearer test');
+   assert.equal(options.headers.apikey, 'anon');
+   return json(status);
+  };
+  const response = await handleLegalAcceptance(req({action:'onboarding'},prod),production,fetcher);
+  if (status === 'unexpected') {
+   assert.equal(response.status, 503);
+  } else {
+   assert.deepEqual(await response.json(), {internalPilotStatus:status,legalReady:status==='active'});
+  }
  }
 });

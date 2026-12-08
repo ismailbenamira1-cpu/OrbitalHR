@@ -1,4 +1,4 @@
-import {apiReply,readLimitedJson,verifySameOrigin} from './security.js';
+import {apiReply,getInternalPilotStatus,readLimitedJson,verifySameOrigin} from './security.js';
 import {previewConfig,authenticatePreview} from './billing-preview.js';
 
 const productionLegalRelease = {
@@ -20,6 +20,12 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(!b||typeof b!=='object'||Array.isArray(b))return apiReply({error:'Invalid request'},400);
   if(b.action==='release')return apiReply({release:await currentRelease(config,env,request,fetcher)});
   if(b.action==='onboarding'){
+   if(live){
+    const status=await getInternalPilotStatus(config.url,config.anon,request.headers.get('authorization'),fetcher);
+    if(status!=='standard'){
+     return apiReply({internalPilotStatus:status,legalReady:status==='active'});
+    }
+   }
    const checks=await Promise.all(['has_current_legal_acceptance','has_current_dpa_execution',...(live?['has_operator_clearance']:[])].map(async name=>{
     const res=await fetcher(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
     if(!res.ok)throw Error('Onboarding verification unavailable');
