@@ -200,3 +200,34 @@ test('production returns the authenticated pilot status without consulting custo
   }
  }
 });
+
+test('production distinguishes a verified owner from a signed-in user without company verification', async () => {
+ const prod='https://orbitalhr.pages.dev', db='https://icqxruzjlnykxvpgzoyh.supabase.co';
+ const production={...env,SUPABASE_URL:db,VITE_SUPABASE_URL:db,BILLING_PRODUCTION_SUPABASE_URL:db,BILLING_PRODUCTION_ANON_KEY:'anon',BILLING_PRODUCTION_SERVICE_ROLE_KEY:'service',LEGAL_ACCEPTANCE_PRODUCTION_ENABLED:'true'};
+ for(const [verified,statusCode] of [[false,200],[true,200],[null,503]]){
+  const m=mock();
+  const fetcher=async (url,opts)=>{
+   if(url.endsWith('/has_current_legal_acceptance'))return json(false);
+   if(url.endsWith('/record_legal_acceptance'))return json(verified===true);
+   if(url.endsWith('/is_verified_billing_owner')){
+    assert.equal(JSON.parse(opts.body).p_user,user);
+    assert.equal(opts.headers.apikey,'service');
+    return json(verified,verified===null?503:200);
+   }
+   return m.fetcher(url,opts);
+  };
+  const status=await handleLegalAcceptance(req({action:'status'},prod),production,fetcher);
+  assert.equal(status.status,statusCode);
+  if(statusCode===200)assert.deepEqual(await status.json(),{accepted:false,canAccept:verified});
+  const submitted=await handleLegalAcceptance(req(valid,prod),production,fetcher);
+  if(verified===false){
+   assert.equal(submitted.status,409);
+   assert.match((await submitted.json()).error,/verified company owner/);
+  }else if(verified===true){
+   assert.equal(submitted.status,200);
+   assert.deepEqual(await submitted.json(),{accepted:true});
+  }else{
+   assert.equal(submitted.status,503);
+  }
+ }
+});

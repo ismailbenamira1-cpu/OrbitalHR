@@ -47,9 +47,17 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
   if(!response.ok)throw Error('Legal database unavailable');
   const accepted=await response.json();
   if(typeof accepted!=='boolean')throw Error('Invalid legal response');
-  if(b.action==='accept'&&!accepted)return apiReply({error:'Approved release or verified company required'},409);
+  if(live&&!accepted) {
+   const verification=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
+   if(!verification.ok)throw Error('Company verification unavailable');
+   const canAccept=await verification.json();
+   if(typeof canAccept!=='boolean')throw Error('Company verification unavailable');
+   if(b.action==='status')return apiReply({accepted:false,canAccept});
+   if(!canAccept)return apiReply({error:'Only a verified company owner can record legal acceptance.'},409);
+  }
+  if(b.action==='accept'&&!accepted)return apiReply({error:'The legal documents could not be verified. Refresh and review the current documents before trying again.'},409);
   return apiReply({accepted});
- }catch(e){const allowed=['Closure verification unavailable','Invalid closure response','Release lookup unavailable','Published manifest mismatch','Invalid release response','Invalid effective date','Published assets unavailable','Published document unavailable','Document too large','Published document fingerprint mismatch','Legal database unavailable','Invalid legal response'];return apiReply({error:'Legal acceptance temporarily unavailable',diagnostic:allowed.includes(e?.message)?e.message:'Legal verification failed'},503);}
+ }catch(e){const allowed=['Closure verification unavailable','Invalid closure response','Release lookup unavailable','Published manifest mismatch','Invalid release response','Invalid effective date','Published assets unavailable','Published document unavailable','Document too large','Published document fingerprint mismatch','Legal database unavailable','Invalid legal response','Company verification unavailable'];return apiReply({error:'Legal acceptance temporarily unavailable',diagnostic:allowed.includes(e?.message)?e.message:'Legal verification failed'},503);}
 }
 
 async function currentRelease(config,env,request,fetcher){
