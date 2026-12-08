@@ -1,10 +1,48 @@
 import React,{useState,useEffect,useRef} from 'react';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
-const live=import.meta.env.VITE_BILLING_LIVE_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://icqxruzjlnykxvpgzoyh.supabase.co'&&window.location.origin==='https://orbitalhr.pages.dev';
-const enabled=live||import.meta.env.VITE_BILLING_PREVIEW_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://clijflnmtyqjexocbjqq.supabase.co';
+import {supabase} from './supabaseClient.js';
+import {billingEntitlement} from '../functions/_shared/billing-entitlement.js';
+
+const production = import.meta.env.VITE_SUPABASE_URL === 'https://icqxruzjlnykxvpgzoyh.supabase.co' &&
+ window.location.origin === 'https://orbitalhr.pages.dev';
+const live = production && import.meta.env.VITE_BILLING_LIVE_ENABLED === 'true';
+const preview = import.meta.env.VITE_BILLING_PREVIEW_ENABLED === 'true' &&
+ import.meta.env.VITE_SUPABASE_URL === 'https://clijflnmtyqjexocbjqq.supabase.co';
+
 export default function BillingPanel({session}){
- if(!enabled||!session?.user?.id)return null;
- return <BillingAccount key={session.user.id} session={session}/>;
+ const userId = session?.user?.id;
+ if(!userId)return null;
+ if(live||preview)return <BillingAccount key={userId} session={session}/>;
+ if(production&&supabase)return <SubscriptionStatus key={userId} userId={userId}/>;
+ return null;
+}
+
+function SubscriptionStatus({userId}){
+ const [status,setStatus]=useState('Checking subscription status…');
+ useEffect(()=>{
+  const controller=new AbortController();
+  async function loadStatus(){
+   try{
+    const {data,error}=await supabase.from('billing_accounts')
+     .select('subscription_status,trial_started_at,trial_ends_at,paid_through,billing_hold')
+     .eq('user_id',userId).abortSignal(controller.signal).maybeSingle();
+    if(controller.signal.aborted)return;
+    if(error)throw error;
+    const entitlement=billingEntitlement(data);
+    setStatus(!data?'No subscription or trial':entitlement==='paid'?'Active subscription':
+     entitlement==='trial'?'Free trial active':'Subscription inactive');
+   }catch{
+    if(!controller.signal.aborted)setStatus('Subscription status is temporarily unavailable.');
+   }
+  }
+  loadStatus();
+  return ()=>controller.abort();
+ },[userId]);
+ return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Billing">
+  <h2 className="text-lg font-bold text-slate-900">Subscription</h2>
+  <p role="status" className="mt-2 text-sm text-slate-600">{status}</p>
+  <p className="mt-2 text-sm text-slate-600">Live Checkout is unavailable.</p>
+ </section>;
 }
 function BillingAccount({session}){
  const [account,setAccount]=useState(null),[offer,setOffer]=useState(null),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -38,10 +76,15 @@ function BillingAccount({session}){
  {account?.subscription_status==='none'&&<button disabled={busy} onClick={()=>action('offer')} className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">View subscription offer</button>}
  {offer?.plan==='waitlist'&&<p className="mt-3 text-sm">Founding offers are temporarily reserved. Please check again later.</p>}
  {['founding','standard'].includes(offer?.plan)&&<div className="mt-3 space-y-3 rounded-lg border p-4">
- <p className="font-semibold">{offer.plan==='founding'?'CAD $99/month for the first 12 paid months, then CAD $149/month':'CAD $149/month'}</p>
+ <p className="font-semibold">{offer.plan==='founding'
+   ? live?'CAD $99/month for up to 12 billing cycles':'CAD $99/month for the first 12 paid months, then CAD $149/month'
+   : 'CAD $149/month'}</p>
+ {live&&offer.plan==='founding'&&<p className="text-sm text-slate-600">The Founding subscription ends after its scheduled term. The CAD $149/month Standard plan requires separate acceptance and a new Checkout.</p>}
  {live&&<p className="text-sm text-slate-600">Up to 50 employee records. No setup fee or annual commitment. Cancel before renewal; access continues through the paid period. No routine refunds for used subscription periods, except where legally required or for billing errors.</p>}
- <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.{live?' I also accept the subscription conditions stated above.':''}</label>
- <button disabled={live||!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{live?'Continue to secure checkout':'Continue to test checkout'}</button>
+ {live?<p role="status" className="text-sm text-slate-600">Live Checkout is unavailable. You can still view your subscription status.</p>:<>
+  <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.</label>
+  <button disabled={!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Continue to test checkout</button>
+ </>}
  </div>}
  {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
  {error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
