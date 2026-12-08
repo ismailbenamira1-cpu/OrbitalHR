@@ -1,6 +1,12 @@
 import {apiReply,readLimitedJson,verifySameOrigin} from './security.js';
 import {previewConfig,authenticatePreview} from './billing-preview.js';
 
+const productionLegalRelease = {
+  id: 'commercial-2026-12-07-v3',
+  termsSha: 'f80bddf3d375b3341a42916c9059aaa6d637d04525dec19f9364223107d318fe',
+  privacySha: '6bf726797950118be797a43c6cd66f1321610c8c8c626a5e1ca13577d3cf808b',
+};
+
 export async function handleLegalAcceptance(request,env,fetcher=fetch){
  try{
   const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
@@ -49,8 +55,10 @@ async function currentRelease(config,env,request,fetcher){
    const r=rows[0];
    if(!r||!Number.isFinite(Date.parse(r.effective_at)))throw Error('Invalid effective date');
    if(Date.parse(r.effective_at)>Date.now())return null;
-   // No draft or arbitrary URL fallback. Published snapshot manifest must match database.
-   const manifest=JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON||'null');
+   // Keep the previous manifest available until the production registry switches releases.
+   const manifest = new URL(request.url).origin === 'https://orbitalhr.pages.dev' && r.release_id === productionLegalRelease.id
+     ? productionLegalRelease
+     : JSON.parse(env.LEGAL_PUBLISHED_SNAPSHOT_JSON || 'null');
    if(!manifest||manifest.id!==r.release_id||manifest.termsSha!==r.terms_sha256||manifest.privacySha!==r.privacy_sha256||! /^[a-zA-Z0-9._-]{1,100}$/.test(r.release_id)||! /^[a-f0-9]{64}$/.test(r.terms_sha256)||! /^[a-f0-9]{64}$/.test(r.privacy_sha256))throw Error('Published manifest mismatch');
    const root='/legal/releases/'+encodeURIComponent(r.release_id)+'/';
    for(const [file,expected] of [['terms.html',r.terms_sha256],['privacy.html',r.privacy_sha256]]){
