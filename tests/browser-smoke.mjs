@@ -67,6 +67,23 @@ try {
     await page.getByRole('button',{name:'Close',exact:true}).click();
   }
   console.log('UX smoke passed: search, keyboard selection, empty state and 1440/768/390/320px viewport containment');
+  await page.clock.setFixedTime(new Date('2026-12-08T23:50:00Z'));
+  await row.getByTitle('Edit').click();
+  const ongoing = form.getByRole('checkbox', {name:/Count days automatically/});
+  await ongoing.check();
+  await form.getByRole('button',{name:'Save Changes'}).click();
+  await row.getByText('30 / 60d', {exact:true}).waitFor();
+  await page.clock.setFixedTime(new Date('2026-12-09T00:01:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await row.getByText('31 / 60d', {exact:true}).waitFor();
+  await row.getByTitle('Edit').click();
+  assert.equal(await form.getByPlaceholder('Days abroad').inputValue(), '31');
+  await ongoing.uncheck();
+  await form.getByRole('button',{name:'Save Changes'}).click();
+  await page.clock.setFixedTime(new Date('2026-12-10T00:01:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await row.getByText('31 / 60d', {exact:true}).waitFor();
+  console.log('Ongoing stay counted across UTC midnight and paused at the current total');
   assert.deepEqual(errors,[]);
   console.log('Browser smoke passed: matrix, add/edit, extension, CSV, guest login gate, no uncaught errors');
 } finally { await browser.close(); }
