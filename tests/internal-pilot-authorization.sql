@@ -38,7 +38,7 @@ end;
 $$;
 reset role;
 
-insert into orbital_internal.pilot_approval
+insert into orbital_employee_pilot.pilot_approval
   (user_id,organization_id,release_id,approval_reference,approved_at,starts_at,expires_at)
 values ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011',
   'fictional-v3','isolated fictional approval',now()-interval '1 hour',now()-interval '1 minute',now()+interval '1 day');
@@ -47,7 +47,7 @@ set local role authenticated;
 do $$
 begin
   if public.internal_pilot_status() <> 'blocked' then raise exception 'V3 acceptance was bypassed'; end if;
-  if has_table_privilege('orbital_internal.pilot_approval','UPDATE') then raise exception 'User can alter approvals'; end if;
+  if has_table_privilege('orbital_employee_pilot.pilot_approval','UPDATE') then raise exception 'User can alter approvals'; end if;
   if has_function_privilege('anon','public.internal_pilot_status()','EXECUTE') then raise exception 'Status exposed to anonymous'; end if;
 end;
 $$;
@@ -119,19 +119,19 @@ end;
 $$;
 
 savepoint expiry;
-update orbital_internal.pilot_approval set expires_at=statement_timestamp();
+update orbital_employee_pilot.pilot_approval set expires_at=statement_timestamp();
 set local role authenticated;
 select pg_temp.assert_inactive();
 rollback to expiry;
 
 savepoint revoked;
-update orbital_internal.pilot_approval set revoked_at=now();
+update orbital_employee_pilot.pilot_approval set revoked_at=now();
 set local role authenticated;
 select pg_temp.assert_inactive();
 rollback to revoked;
 
 savepoint changed_release;
-update orbital_internal.pilot_approval set release_id='fictional-obsolete';
+update orbital_employee_pilot.pilot_approval set release_id='fictional-obsolete';
 set local role authenticated;
 select pg_temp.assert_inactive();
 rollback to changed_release;
