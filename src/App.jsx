@@ -1,6 +1,7 @@
 import BillingPanel from './BillingPanel.jsx';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 import { evaluateEmployee } from './data/evaluateEmployee.js';
+import { countStayDays, MAX_RECORDED_STAY_DAYS, utcStayDate } from './data/stayDays.js';
 import TurnstileWidget from './TurnstileWidget.jsx';
 import { reportingEmployee, buildComplianceCsv } from './data/reporting.js';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -298,6 +299,7 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   const [employees, setEmployees] = useState(DEFAULT_EMPLOYEES);
+  const [today, setToday] = useState(utcStayDate);
   const [selectedId, setSelectedId] = useState(DEFAULT_EMPLOYEES[0].id);
   const [filterMode, setFilterMode] = useState('ALL');
   const [rosterSearch, setRosterSearch] = useState('');
@@ -396,6 +398,7 @@ export default function App() {
             hostRegion: row.host_region,
             role: row.role_level,
             daysUsed: row.days_used,
+            stayDaysAsOf: row.stay_days_as_of ?? null,
             currentSetup: row.current_setup,
             certificateStatus: row.certificate_status || 'Not filed',
             visaAuthorizedDays: row.visa_authorized_days ?? null,
@@ -409,10 +412,23 @@ export default function App() {
     return () => { active=false; };
   }, [session?.user?.id]);
 
-  const evaluated = useMemo(
-    () => employees.map((e) => evaluateEmployee(e, employees, eorFee, orbitalFee)),
-    [employees, eorFee, orbitalFee]
-  );
+  useEffect(() => {
+    const refreshDate = () => setToday(utcStayDate());
+    const tick = window.setInterval(refreshDate, 30000);
+    window.addEventListener('focus', refreshDate);
+    return () => {
+      window.clearInterval(tick);
+      window.removeEventListener('focus', refreshDate);
+    };
+  }, []);
+
+  const evaluated = useMemo(() => {
+    const roster = employees.map(e => ({
+      ...e,
+      daysUsed: countStayDays(e.daysUsed, e.stayDaysAsOf, today),
+    }));
+    return roster.map(e => evaluateEmployee(e, roster, eorFee, orbitalFee));
+  }, [employees, today, eorFee, orbitalFee]);
 
   const filteredEmployees = useMemo(() => {
     if (filterMode === 'CLIFF') return evaluated.filter((e) => e.isCliffAlert);
@@ -520,7 +536,8 @@ export default function App() {
       : empForm;
     const visaFields = { visa_authorized_days: employee.visaAuthorizedDays || null, visa_extension_status: employee.visaExtensionStatus || 'Not approved', visa_extended_days: employee.visaExtendedDays || null };
     if (visaFields.visa_extension_status === 'Approved' && (!visaFields.visa_extended_days || !['Thailand','Philippines','Indonesia'].includes(employee.hostRegion))) { alert('Enter the approved total stay for a supported extension route.'); return; }
-    const visaCheck = evaluatePillars(employee).visa;
+    const effectiveDays = countStayDays(employee.daysUsed, employee.stayDaysAsOf);
+    const visaCheck = evaluatePillars({...employee, daysUsed: effectiveDays}).visa;
     if (visaFields.visa_extension_status === 'Approved' && !visaCheck.extensionApproved) { alert('Approved total must exceed the initial grant and be within the modeled extension ceiling.'); return; }
     const rosterRecord = {
       ...visaFields,
@@ -529,6 +546,8 @@ export default function App() {
       host_region: employee.hostRegion,
       role_level: employee.role,
       days_used: Number(employee.daysUsed),
+      ...(employee.stayDaysAsOf || employees.find(item => item.id === editingEmpId)?.stayDaysAsOf
+        ? {stay_days_as_of: employee.stayDaysAsOf ?? null} : {}),
       current_setup: employee.currentSetup,
       certificate_status: employee.certificateStatus || 'Not filed',
     };
@@ -1009,7 +1028,15 @@ const generateAiBrief = async (employee) => {
               <select
                 value={internalPilot ? 'United Kingdom' : empForm.hostRegion}
                 disabled={internalPilot}
-                onChange={(e) => setEmpForm({ ...empForm, hostRegion: e.target.value, visaAuthorizedDays: null, visaExtensionStatus: 'Not approved', visaExtendedDays: null })}
+                onChange={(e) => setEmpForm({
+                  ...empForm,
+                  hostRegion: e.target.value,
+                  daysUsed: countStayDays(empForm.daysUsed, empForm.stayDaysAsOf),
+                  stayDaysAsOf: null,
+                  visaAuthorizedDays: null,
+                  visaExtensionStatus: 'Not approved',
+                  visaExtendedDays: null,
+                })}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               >
                 {HOSTS.map((region) => (
@@ -1031,13 +1058,32 @@ const generateAiBrief = async (employee) => {
               <input
                 type="number"
                 min={0}
-                max={365}
+                max={MAX_RECORDED_STAY_DAYS}
                 required
                 placeholder="Days abroad"
-                value={empForm.daysUsed}
-                onChange={(e) => setEmpForm({ ...empForm, daysUsed: Number(e.target.value) })}
+                value={countStayDays(empForm.daysUsed, empForm.stayDaysAsOf, today)}
+                onChange={(e) => setEmpForm({
+                  ...empForm,
+                  daysUsed: Number(e.target.value),
+                  stayDaysAsOf: empForm.stayDaysAsOf ? utcStayDate() : null,
+                })}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               />
+              <label className="flex items-start gap-2 pt-1 text-sm text-slate-700">
+                <input type="checkbox" className="mt-1" checked={Boolean(empForm.stayDaysAsOf)}
+                  onChange={event => {
+                    const date = utcStayDate();
+                    const enabled = event.target.checked;
+                    setEmpForm(previous => ({
+                      ...previous,
+                      daysUsed: countStayDays(previous.daysUsed, previous.stayDaysAsOf, date),
+                      stayDaysAsOf: enabled ? date : null,
+                    }));
+                  }} />
+                <span>Count days automatically for this ongoing stay
+                  <span className="block text-xs text-slate-500">Adds one day at midnight UTC, up to 365. Turn it off when the stay ends.</span>
+                </span>
+              </label>
               <label className="text-xs text-slate-700">Actual initial authorised stay (days; blank if unknown)
                 <input type="number" min={1} max={365} step={1} value={empForm.visaAuthorizedDays ?? ''} onChange={(e) => setEmpForm({ ...empForm, visaAuthorizedDays: e.target.value === '' ? null : Number(e.target.value) })} className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </label>
@@ -1132,7 +1178,7 @@ const generateAiBrief = async (employee) => {
                           <button onClick={() => generateAiBrief(emp)} disabled={loadingId === emp.id} className="inline-flex items-center gap-1 rounded bg-indigo-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
                             {loadingId === emp.id ? 'Analyzing...' : 'Screening Brief'}
                           </button>
-                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(emp); setShowEmpForm(true); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
+                          <button onClick={() => { setEditingEmpId(emp.id); setEmpForm(employees.find(item => item.id === emp.id)); setShowEmpForm(true); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-600" title="Edit" aria-label={`Edit ${emp.name}`}>
                             <Edit3 className="h-4 w-4" />
                           </button>
                           <button onClick={() => handleDeleteEmployee(emp.id)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-rose-600" title="Remove" aria-label={`Remove ${emp.name}`}>
