@@ -283,6 +283,9 @@ export default function App() {
   const commercialRoster = true;
   const [onboarding,setOnboarding] = useState(null);
   const rosterReady = !!session?.access_token && onboarding?.token === session.access_token && onboarding.ready === true;
+  const pilotStatus = onboarding?.token === session?.access_token ? onboarding?.pilotStatus : null;
+  const internalPilot = pilotStatus === 'active';
+  const rosterLimit = internalPilot ? 5 : 50;
   const [authEmail, setAuthEmail] = useState('');
   const passwordPreview = false;
   const [authPassword,setAuthPassword]=useState('');
@@ -309,7 +312,13 @@ export default function App() {
     const token = session.access_token;
     fetch('/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'onboarding'}),signal:controller.signal})
       .then(async res=>{if(!res.ok)throw Error('Verification unavailable');return res.json();})
-      .then(data=>{if(!controller.signal.aborted)setOnboarding({token,ready:data.legalReady===true&&data.legalAccepted===true&&data.dpaExecuted===true&&(window.location.origin!=='https://orbitalhr.pages.dev'||data.operatorCleared===true)});})
+      .then(data=>{
+        const live = window.location.origin === 'https://orbitalhr.pages.dev';
+        const pilot = data.internalPilotStatus;
+        const commercialReady = data.legalAccepted === true && data.dpaExecuted === true && (!live || data.operatorCleared === true);
+        const ready = data.legalReady === true && (pilot === 'active' || (!pilot && commercialReady));
+        if (!controller.signal.aborted) setOnboarding({token, ready, pilotStatus: pilot});
+      })
       .catch(()=>{if(!controller.signal.aborted)setOnboarding({token,ready:false});});
     return ()=>controller.abort();
   },[commercialRoster,session?.access_token,showEmpForm]);
@@ -502,35 +511,39 @@ export default function App() {
 
   async function handleSaveEmployee(e) {
     e.preventDefault();
-    if (session?.user && !rosterReady) { alert('Commercial onboarding must be verified before saving employee records.'); return; }
+    if (session?.user && !rosterReady) { alert('Roster access must be verified before saving employee records.'); return; }
     if (!empForm.name.trim()) return;
-    if (!editingEmpId && employees.length >= 50) { alert('The roster limit is 50 employees. Edit or remove an existing record before adding another.'); return; }
-    const visaFields = { visa_authorized_days: empForm.visaAuthorizedDays || null, visa_extension_status: empForm.visaExtensionStatus || 'Not approved', visa_extended_days: empForm.visaExtendedDays || null };
-    if (visaFields.visa_extension_status === 'Approved' && (!visaFields.visa_extended_days || !['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion))) { alert('Enter the approved total stay for a supported extension route.'); return; }
-    const visaCheck = evaluatePillars(empForm).visa;
+    if (!editingEmpId && employees.length >= rosterLimit) { alert('The roster limit is ' + rosterLimit + ' employees. Edit or remove an existing record before adding another.'); return; }
+    const employee = internalPilot
+      ? { ...empForm, homeCountry: 'Canada', hostRegion: 'United Kingdom', visaExtensionStatus: 'Not approved', visaExtendedDays: null }
+      : empForm;
+    const visaFields = { visa_authorized_days: employee.visaAuthorizedDays || null, visa_extension_status: employee.visaExtensionStatus || 'Not approved', visa_extended_days: employee.visaExtendedDays || null };
+    if (visaFields.visa_extension_status === 'Approved' && (!visaFields.visa_extended_days || !['Thailand','Philippines','Indonesia'].includes(employee.hostRegion))) { alert('Enter the approved total stay for a supported extension route.'); return; }
+    const visaCheck = evaluatePillars(employee).visa;
     if (visaFields.visa_extension_status === 'Approved' && !visaCheck.extensionApproved) { alert('Approved total must exceed the initial grant and be within the modeled extension ceiling.'); return; }
+    const rosterRecord = {
+      ...visaFields,
+      employee_name: employee.name,
+      home_country: employee.homeCountry,
+      host_region: employee.hostRegion,
+      role_level: employee.role,
+      days_used: Number(employee.daysUsed),
+      current_setup: employee.currentSetup,
+      certificate_status: employee.certificateStatus || 'Not filed',
+    };
 
     if (editingEmpId) {
       if (supabase && session?.user && !String(editingEmpId).startsWith('demo-')) {
         const { error } = await supabase
           .from('employee_rosters')
-          .update({
-            ...visaFields,
-            employee_name: empForm.name,
-            home_country: empForm.homeCountry,
-            host_region: empForm.hostRegion,
-            role_level: empForm.role,
-            days_used: Number(empForm.daysUsed),
-            current_setup: empForm.currentSetup,
-            certificate_status: empForm.certificateStatus || 'Not filed',
-          })
+          .update(rosterRecord)
           .eq('id', editingEmpId)
           .select('id').single();
         if (error) { alert('Employee save failed: ' + error.message); return; }
       }
       setEmployees((prev) =>
         prev.map((item) =>
-          item.id === editingEmpId ? { ...empForm, id: editingEmpId, daysUsed: Number(empForm.daysUsed) } : item
+          item.id === editingEmpId ? { ...employee, id: editingEmpId, daysUsed: Number(employee.daysUsed) } : item
         )
       );
     } else {
@@ -538,25 +551,13 @@ export default function App() {
       if (supabase && session?.user) {
         const { data, error } = await supabase
           .from('employee_rosters')
-          .insert([
-            {
-              ...visaFields,
-              user_id: session.user.id,
-              employee_name: empForm.name,
-              home_country: empForm.homeCountry,
-              host_region: empForm.hostRegion,
-              role_level: empForm.role,
-              days_used: Number(empForm.daysUsed),
-              current_setup: empForm.currentSetup,
-            certificate_status: empForm.certificateStatus || 'Not filed',
-            },
-          ])
+          .insert([{ ...rosterRecord, user_id: session.user.id }])
           .select()
           .single();
         if (error || !data?.id) { alert('Employee save failed: ' + (error?.message || 'No record returned')); return; }
         newId = data.id;
       }
-      const created = { ...empForm, id: newId, daysUsed: Number(empForm.daysUsed) };
+      const created = { ...employee, id: newId, daysUsed: Number(employee.daysUsed) };
       setEmployees((prev) => [...prev, created]);
       setSelectedId(newId);
     }
@@ -938,7 +939,7 @@ const generateAiBrief = async (employee) => {
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
             >
-              <Plus className="h-4 w-4" /> Add Employee ({employees.length}/50)
+              <Plus className="h-4 w-4" /> Add Employee ({employees.length}/{rosterLimit})
             </button>
           </div>
         </div>
@@ -962,19 +963,24 @@ const generateAiBrief = async (employee) => {
               </button>
             </div>
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-              {session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification and explicit operator clearance. Do not enter real employee data yet. Free text and travel details may still identify people.' : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}
+              {internalPilot ? 'Internal pilot: enter an employee reference in the format EMP-0001. The pilot supports Canada to United Kingdom and up to five records.'
+                : pilotStatus === 'blocked' ? 'Internal pilot access is inactive.'
+                : session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification and explicit operator clearance. Do not enter real employee data yet. Free text and travel details may still identify people.'
+                : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <input
                 type="text"
                 required
-                placeholder="Employee full name"
+                placeholder={internalPilot ? 'Employee reference (EMP-0001)' : 'Employee full name'}
+                pattern={internalPilot ? 'EMP-[0-9]{4,8}' : undefined}
                 value={empForm.name}
                 onChange={(e) => setEmpForm({ ...empForm, name: e.target.value })}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               />
               <select
-                value={empForm.homeCountry}
+                value={internalPilot ? 'Canada' : empForm.homeCountry}
+                disabled={internalPilot}
                 onChange={(e) => setEmpForm({ ...empForm, homeCountry: e.target.value })}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               >
@@ -982,7 +988,8 @@ const generateAiBrief = async (employee) => {
                 <option value="Canada">Home: Canada</option>
               </select>
               <select
-                value={empForm.hostRegion}
+                value={internalPilot ? 'United Kingdom' : empForm.hostRegion}
+                disabled={internalPilot}
                 onChange={(e) => setEmpForm({ ...empForm, hostRegion: e.target.value, visaAuthorizedDays: null, visaExtensionStatus: 'Not approved', visaExtendedDays: null })}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
               >
@@ -1015,7 +1022,7 @@ const generateAiBrief = async (employee) => {
               <label className="text-xs text-slate-700">Actual initial authorised stay (days; blank if unknown)
                 <input type="number" min={1} max={365} step={1} value={empForm.visaAuthorizedDays ?? ''} onChange={(e) => setEmpForm({ ...empForm, visaAuthorizedDays: e.target.value === '' ? null : Number(e.target.value) })} className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </label>
-              {['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion) && <>
+              {!internalPilot && ['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion) && <>
                 <label className="text-xs text-slate-700">Extension decision
                   <select value={empForm.visaExtensionStatus || 'Not approved'} onChange={(e) => setEmpForm({ ...empForm, visaExtensionStatus: e.target.value, visaExtendedDays: null })} className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     {['Not approved','Pending','Approved','Denied'].map(s => <option key={s}>{s}</option>)}

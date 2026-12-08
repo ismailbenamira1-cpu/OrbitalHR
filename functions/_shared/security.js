@@ -15,6 +15,26 @@ export async function readLimitedJson(request, maxBytes = 100000) {
   if (new TextEncoder().encode(raw).length > maxBytes) return { error: apiReply({ success: false, error: 'Request is too large.' }, 413) };
   try { return { body: JSON.parse(raw) }; } catch { return { error: apiReply({ success: false, error: 'Invalid JSON request.' }, 400) }; }
 }
+export async function getInternalPilotStatus(url, anonKey, bearer, fetcher = fetch) {
+  const response = await fetcher(url + '/rest/v1/rpc/internal_pilot_status', {
+    method: 'POST',
+    headers: { apikey: anonKey, Authorization: bearer, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(7500),
+  });
+  if (!response.ok) throw Error('Internal pilot verification unavailable');
+  const status = await response.json();
+  if (!['standard', 'active', 'blocked'].includes(status)) throw Error('Invalid internal pilot status');
+  return status;
+}
+
+export function isInternalPilotPreview(request, env) {
+  return env.INTERNAL_PILOT_STAGING_ENABLED === 'true'
+    && new URL(request.url).origin === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev'
+    && env.BILLING_PREVIEW_ORIGIN === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev'
+    && env.SUPABASE_URL === 'https://clijflnmtyqjexocbjqq.supabase.co';
+}
+
 export async function authorizeAi(request, env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
@@ -37,14 +57,30 @@ export async function authorizeAi(request, env) {
   } catch {
     return { error: apiReply({ success: false, error: 'Authentication service temporarily unavailable.' }, 503) };
   }
-  // Staging billing is fail-closed; production authorization remains unchanged.
+  let internalPilot = false;
+  const livePilot = new URL(request.url).origin === 'https://orbitalhr.pages.dev';
+  const previewPilot = isInternalPilotPreview(request, env);
+  if (livePilot || previewPilot) {
+    const database = livePilot ? 'https://icqxruzjlnykxvpgzoyh.supabase.co' : 'https://clijflnmtyqjexocbjqq.supabase.co';
+    if (url !== database) return {error:apiReply({success:false,error:'Screening unavailable.'},503)};
+    try {
+      const status = await getInternalPilotStatus(url, key, bearer);
+      if (status === 'blocked' || (status === 'active' && !user.email_confirmed_at)) {
+        return {error:apiReply({success:false,error:'Internal pilot access is inactive.'},403)};
+      }
+      internalPilot = status === 'active';
+    } catch {
+      return {error:apiReply({success:false,error:'Internal pilot verification unavailable.'},503)};
+    }
+  }
+
   const liveBilling=env.BILLING_LIVE_ENFORCEMENT_ENABLED==='true';
   const origin = new URL(request.url).origin;
   const stagingDatabase = url.replace(/\/$/, '') === 'https://clijflnmtyqjexocbjqq.supabase.co';
   const legacyStagingFlag = env.BILLING_ENFORCEMENT_TEST_ENABLED === 'true';
   const previewStagingFlag = env.SCREENING_STAGING_ENTITLEMENT_ENABLED === 'true';
   const previewOrigin = origin === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev';
-  if (liveBilling || stagingDatabase || legacyStagingFlag || previewStagingFlag) {
+  if (!internalPilot && (liveBilling || stagingDatabase || legacyStagingFlag || previewStagingFlag)) {
     const billingConfigured = liveBilling
       ? url === 'https://icqxruzjlnykxvpgzoyh.supabase.co' && origin === 'https://orbitalhr.pages.dev'
       : stagingDatabase && (legacyStagingFlag || (previewStagingFlag && previewOrigin));
