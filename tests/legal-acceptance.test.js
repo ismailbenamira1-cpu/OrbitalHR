@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {handleLegalAcceptance} from '../functions/_shared/legal-acceptance-handler.js';
 const origin='https://gate5-billing-foundation.orbitalhr.pages.dev';
 const url='https://clijflnmtyqjexocbjqq.supabase.co';
@@ -101,6 +102,42 @@ test('missing published manifest prevents acceptance',async()=>{
  assert.equal(r.status,503);
  assert.equal((await r.json()).diagnostic,'Published manifest mismatch');
  assert.equal(m.calls.some(c=>c.url.includes('/rpc/')),false);
+});
+
+test('production serves the exact reviewed V3 assets when the registry selects V3', async () => {
+  const productionOrigin = 'https://orbitalhr.pages.dev';
+  const database = 'https://icqxruzjlnykxvpgzoyh.supabase.co';
+  const id = 'commercial-2026-12-07-v3';
+  const root = '/legal/releases/' + id + '/';
+  const termsSha = 'f80bddf3d375b3341a42916c9059aaa6d637d04525dec19f9364223107d318fe';
+  const privacySha = '6bf726797950118be797a43c6cd66f1321610c8c8c626a5e1ca13577d3cf808b';
+  const m = mock();
+  const fetcher = (url, options) => url.includes('/legal_releases?')
+    ? json([{release_id: id, terms_sha256: termsSha, privacy_sha256: privacySha, effective_at: '2026-12-07T00:00:00Z'}])
+    : m.fetcher(url, options);
+  const production = {
+    ...env,
+    SUPABASE_URL: database,
+    VITE_SUPABASE_URL: database,
+    BILLING_PRODUCTION_SUPABASE_URL: database,
+    BILLING_PRODUCTION_ANON_KEY: 'anon',
+    BILLING_PRODUCTION_SERVICE_ROLE_KEY: 'service',
+    LEGAL_ACCEPTANCE_PRODUCTION_ENABLED: 'true',
+    ASSETS: {fetch: async request => {
+      const asset = new URL(request.url).pathname;
+      assert.ok(asset === root + 'terms' || asset === root + 'privacy');
+      const bytes = await readFile(new URL('../public' + asset + '.html', import.meta.url));
+      return new Response(bytes, {headers: {'Content-Type': 'text/html'}});
+    }},
+  };
+
+  const response = await handleLegalAcceptance(req({action: 'release'}, productionOrigin), production, fetcher);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).release, {
+    approved: true, id, termsSha, privacySha, termsUrl: root + 'terms.html', privacyUrl: root + 'privacy.html',
+  });
+  const altered = {...production, ASSETS: {fetch: async () => new Response('changed', {headers: {'Content-Type': 'text/html'}})}};
+  assert.equal((await handleLegalAcceptance(req({action: 'release'}, productionOrigin), altered, fetcher)).status, 503);
 });
 
 import {handleCheckout} from '../functions/_shared/checkout-preview-handler.js';
