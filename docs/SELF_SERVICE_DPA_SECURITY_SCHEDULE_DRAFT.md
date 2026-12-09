@@ -23,7 +23,7 @@ The application uses signed-in access and owner-scoped database policies. Orbita
 
 | Evidence | Verify and record before enabling signatures |
 | --- | --- |
-| Operator-managed exports | Identify the approved encrypted storage location for commercial backups and the actual expiry or rotation period. Verify that deletion requests are reapplied after a restore. The earlier encrypted restore rehearsal establishes recoverability for that copy. |
+| Operator-managed exports | The [proposed R2 EU backup procedure](SUPABASE_FREE_ENCRYPTED_BACKUPS.md) uses client-side encryption and seven-day expiration. Record the approved location, applied lifecycle rule, separate recovery key custody and a deployed restore rehearsal before signing. |
 | Authentication and closure | Confirm how long closed-account identifiers, login records and sessions remain in Supabase Auth or operator records, and who reviews or removes them. Capture the configured settings and the retention policy separately. |
 | Billing records | Record the OrbitalHR schedule for customer billing and accounting records and the Stripe account evidence for any fixed provider retention term. Explain legally required exceptions and Stripe’s independent processing where applicable. |
 | International processing | Identify the applicable subprocessor locations and transfer safeguards for operational data outside the primary Supabase database region. Processor agreements and service-specific lists supply the evidence. |
