@@ -104,3 +104,37 @@ test('the server records the authenticated signer and reports database eligibili
     assert.equal((await handleCompanyEnrollment(request({...signed,p_user:'forged'}),env,m.fetcher)).status,status);
   }
 });
+
+test('staging enrollment requires both rehearsal flags and the exact staging database', async () => {
+  const base = 'https://preview.example.org';
+  const staging = 'https://clijflnmtyqjexocbjqq.supabase.co';
+  const config = {
+    ...env,
+    COMPANY_SELF_SERVICE_ENABLED:'false',
+    COMPANY_SELF_SERVICE_TEST_ENABLED:'true',
+    LEGAL_ACCEPTANCE_TEST_ENABLED:'true',
+    LEGAL_PUBLISHED_SNAPSHOT_JSON:JSON.stringify({id:releaseId,termsSha,privacySha}),
+    BILLING_PREVIEW_ENABLED:'true', BILLING_PREVIEW_ORIGIN:base,
+    SUPABASE_URL:staging, VITE_SUPABASE_URL:staging, BILLING_STAGING_SUPABASE_URL:staging,
+    BILLING_STAGING_ANON_KEY:'anon', BILLING_STAGING_SERVICE_ROLE_KEY:'service',
+  };
+  const blocked = fixture();
+  for (const invalid of [
+    {...config,COMPANY_SELF_SERVICE_TEST_ENABLED:'false'},
+    {...config,LEGAL_ACCEPTANCE_TEST_ENABLED:'false'},
+    {...config,BILLING_STAGING_SUPABASE_URL:database},
+    {...config,BILLING_PREVIEW_ORIGIN:'https://unrelated.example.org'},
+  ]) {
+    assert.equal((await handleCompanyEnrollment(request(signed,base),invalid,blocked.fetcher)).status,503);
+  }
+  assert.deepEqual(blocked.calls,[]);
+
+  const allowed = fixture();
+  const documents = await handleCompanyEnrollment(request({action:'documents'},base),config,allowed.fetcher);
+  assert.equal((await documents.json()).available,true);
+  const response = await handleCompanyEnrollment(request(signed,base),config,allowed.fetcher);
+  assert.deepEqual(await response.json(),{enrolled:true});
+  assert.ok(allowed.calls.length > 0 && allowed.calls.every(url => url.startsWith(staging + '/')));
+  assert.equal((await handleCompanyEnrollment(request(signed),config,blocked.fetcher)).status,503);
+  assert.deepEqual(blocked.calls,[]);
+});

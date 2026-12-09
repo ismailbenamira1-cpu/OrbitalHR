@@ -1,4 +1,4 @@
-import {authenticatePreview} from './billing-preview.js';
+import {authenticatePreview, previewConfig} from './billing-preview.js';
 import {currentRelease, legalProductionConfig} from './legal-acceptance-handler.js';
 import {apiReply, readLimitedJson} from './security.js';
 
@@ -72,13 +72,14 @@ const outcomes = {
 };
 
 export async function handleCompanyEnrollment(request, env, fetcher = fetch) {
-  if (new URL(request.url).origin !== 'https://orbitalhr.pages.dev' ||
-      env.COMPANY_SELF_SERVICE_ENABLED !== 'true' || env.LEGAL_ACCEPTANCE_PRODUCTION_ENABLED !== 'true') {
-    return apiReply({available:false},503);
-  }
+  const live = new URL(request.url).origin === 'https://orbitalhr.pages.dev';
+  const enabled = live
+    ? env.COMPANY_SELF_SERVICE_ENABLED === 'true' && env.LEGAL_ACCEPTANCE_PRODUCTION_ENABLED === 'true'
+    : env.COMPANY_SELF_SERVICE_TEST_ENABLED === 'true' && env.LEGAL_ACCEPTANCE_TEST_ENABLED === 'true';
+  if (!enabled) return apiReply({available:false},503);
 
   try {
-    const config = legalProductionConfig(env, request);
+    const config = live ? legalProductionConfig(env, request) : previewConfig(env, request);
     if (!config) return apiReply({available:false},503);
     const user = await authenticatePreview(request, config, fetcher);
     if (!user) return apiReply({error:'Verified sign-in required'},401);
