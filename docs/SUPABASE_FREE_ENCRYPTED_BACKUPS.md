@@ -14,7 +14,9 @@ The [backup script](../scripts/orbitalhr-r2-backup.sh) captures the `public`, `a
 
 For each backup, verify the encrypted object's checksum after download, record when it was generated and track its expiration. Take a restore sample into a network-isolated PostgreSQL environment. Verify data and permission checks, reapply recorded deletions and revocations, and reconcile Stripe state before exposing restored data to the application. Keep restore logs free of employee details.
 
-The fictional PostgreSQL 17 export survived the R2 round trip byte for byte. The downloaded object decrypted successfully and both fictional rows restored in an isolated database. The operator reported that the private EU bucket and seven-day deletion rule were configured. The scheduled export and production key custody are still pending.
+The fictional PostgreSQL 17 export survived the R2 round trip byte for byte. The downloaded object decrypted successfully and both fictional rows restored in an isolated database. The operator reported that the private EU bucket and seven-day deletion rule were configured. The production recovery key was generated in a separate encrypted container under the operator’s control. The runner’s public-key encryption passed a fictional R2 upload, download, and decryption test with that key.
+
+On 9 December 2026, the Ohio runner completed one manual production export and a second export through the installed systemd service. Both encrypted objects passed the byte-for-byte R2 read-back check. The daily timer was enabled and showed its first run due at 03:30 UTC on 10 December 2026. The first timer-triggered run and an isolated restore of a production archive are pending.
 
 ## Install on the approved runner
 
