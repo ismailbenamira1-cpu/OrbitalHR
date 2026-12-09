@@ -93,14 +93,24 @@ export async function handleCompanyEnrollment(request, env, fetcher = fetch) {
       const receipt = await fetcher(config.url + '/rest/v1/rpc/get_company_enrollment_receipt',options);
       if (!receipt.ok) return apiReply({available:false},503);
       const recorded = await receipt.json();
-      if (recorded) return apiReply({available:false,receipt:recorded},200);
+      if (recorded) {
+        if (!releaseId.test(recorded.releaseId || '') || !releaseId.test(recorded.dpaVersion || '')) {
+          return apiReply({available:false,receipt:recorded},200);
+        }
+        const releaseRoot = '/legal/releases/' + encodeURIComponent(recorded.releaseId) + '/';
+        const dpaRoot = '/legal/company-onboarding/' + encodeURIComponent(recorded.dpaVersion) + '/';
+        return apiReply({available:false,receipt:{...recorded,documents:{
+          termsUrl:releaseRoot + 'terms.html', privacyUrl:releaseRoot + 'privacy.html',
+          dpaUrl:dpaRoot + 'agreement.md', scheduleUrl:dpaRoot + 'security-schedule.md',
+        }}},200);
+      }
       const eligibility = await fetcher(config.url + '/rest/v1/rpc/can_start_company_enrollment',options);
       if (!eligibility.ok) return apiReply({available:false},503);
       if (await eligibility.json() !== true) return apiReply({available:false},200);
     }
 
     const agreement = await verifiedPackage(env, request, config, fetcher);
-    if (!agreement) return apiReply({available:false,error:'Online signature is unavailable for this legal release.'},503);
+    if (!agreement) return apiReply({available:false,error:'Online signature is unavailable for this legal release.',code:'signature_package_unavailable'},503);
     if (body.action === 'documents') return apiReply({available:true,agreement},200);
 
     const identity = validatedSignature(body, agreement);
