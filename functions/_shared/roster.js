@@ -2,12 +2,16 @@
 import { evaluateEmployee } from '../../src/data/evaluateEmployee.js';
 import { reportingEmployee } from '../../src/data/reporting.js';
 import { countStayDays, utcStayDate } from '../../src/data/stayDays.js';
-import { apiReply } from './security.js';
+import { apiReply, hasCompanyServiceAccess } from './security.js';
 export async function loadOwnedRoster(request, env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
   const token = request.headers.get('authorization');
   try {
+    if (new URL(request.url).origin === 'https://orbitalhr.pages.dev' && env.COMPANY_SELF_SERVICE_ENABLED === 'true' &&
+        !await hasCompanyServiceAccess(url,key,token)) {
+      return {error:apiReply({success:false,error:'An active trial or subscription is required to run screening.'},403)};
+    }
     const r = await fetch(url.replace(/\/$/,'') + '/rest/v1/employee_rosters?select=*&order=created_at.asc&limit=51', {
       headers: { apikey: key, authorization: token }, signal: AbortSignal.timeout(8000)
     });

@@ -2,6 +2,7 @@ import React,{useState,useEffect,useRef} from 'react';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 import {supabase} from './supabaseClient.js';
 import {billingEntitlement} from '../functions/_shared/billing-entitlement.js';
+import {launchTrial, foundingPlan, standardPlan, launchPricing, foundingEnd} from './data/commercialLaunch.js';
 
 const production = import.meta.env.VITE_SUPABASE_URL === 'https://icqxruzjlnykxvpgzoyh.supabase.co' &&
  window.location.origin === 'https://orbitalhr.pages.dev';
@@ -41,8 +42,9 @@ function SubscriptionStatus({userId}){
  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Billing">
   <h2 className="text-lg font-bold text-slate-900">Subscription</h2>
   <p role="status" className="mt-2 text-sm text-slate-600">{status}</p>
-  <h3 className="mt-4 font-semibold text-slate-900">Standard Checkout</h3>
-  <p className="mt-1 text-sm text-slate-600">CAD $149/month. Live Checkout is unavailable.</p>
+  <h3 className="mt-4 font-semibold text-slate-900">Subscription plans</h3>
+  <p className="mt-1 text-sm text-slate-600">{launchTrial} {launchPricing}</p>
+  <p className="mt-1 text-sm text-slate-600">{foundingPlan}. {standardPlan}. Live Checkout is unavailable.</p>
  </section>;
 }
 function BillingAccount({session}){
@@ -80,7 +82,7 @@ function BillingAccount({session}){
  <p className="font-semibold">{offer.plan==='founding'
    ? live?'CAD $99/month for up to 12 billing cycles':'CAD $99/month for the first 12 paid months, then CAD $149/month'
    : 'CAD $149/month'}</p>
- {live&&offer.plan==='founding'&&<p className="text-sm text-slate-600">The Founding subscription ends after its scheduled term. The CAD $149/month Standard plan requires separate acceptance and a new Checkout.</p>}
+ {live&&offer.plan==='founding'&&<p className="text-sm text-slate-600">{foundingEnd} Founding Checkout is unavailable.</p>}
  {live&&<p className="text-sm text-slate-600">Up to 50 employee records. No setup fee or annual commitment. Cancel before renewal; access continues through the paid period. No routine refunds for used subscription periods, except where legally required or for billing errors.</p>}
  {(!live||offer.plan==='standard'&&offer.termsVersion==='commercial-screening-v2')&&<>
   <label className="flex gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>{live?'I agree to the CAD $149 monthly subscription and the terms stated above, including any applicable taxes.':'I agree to this recurring monthly price, including the stated price transition where applicable, and understand that taxes may apply.'}</label>

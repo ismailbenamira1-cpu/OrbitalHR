@@ -1,4 +1,5 @@
 import BillingPanel from './BillingPanel.jsx';
+import {launchTrial, foundingPlan, standardPlan, launchPricing} from './data/commercialLaunch.js';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 import CompanyEnrollmentPanel from './legal/CompanyEnrollmentPanel.jsx';
 import { evaluateEmployee } from './data/evaluateEmployee.js';
@@ -320,8 +321,8 @@ export default function App() {
         const live = window.location.origin === 'https://orbitalhr.pages.dev';
         const pilot = live ? data.internalPilotStatus : null;
         const commercialReady = data.legalAccepted === true && data.dpaExecuted === true && (!live || data.operatorCleared === true);
-        const ready = data.legalReady === true && (pilot === 'active' || (!pilot && commercialReady));
-        if (!controller.signal.aborted) setOnboarding({token, ready, pilotStatus: pilot});
+        const ready = data.legalReady === true && (pilot === 'active' || (!pilot && commercialReady && data.billingReady !== false));
+        if (!controller.signal.aborted) setOnboarding({token, ready, pilotStatus: pilot, billingReady: data.billingReady});
       })
       .catch(()=>{if(!controller.signal.aborted)setOnboarding({token,ready:false});});
     return ()=>controller.abort();
@@ -822,7 +823,8 @@ const generateAiBrief = async (employee) => {
             ) : (
               <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
                 <p className="text-sm text-slate-700">Sign in to review the legal documents and view your subscription status.</p>
-                <p className="text-sm text-slate-600">Standard plan · CAD $149/month. Live Checkout is unavailable.</p>
+                <p className="text-sm text-slate-600">{launchTrial} {launchPricing}</p>
+                <p className="text-sm text-slate-600">{foundingPlan}. {standardPlan}. Live Checkout is unavailable.</p>
                 <button type="button" onClick={() => setShowAuthModal(true)}
                   className="rounded-lg bg-indigo-700 px-3.5 py-2 text-sm font-medium text-white">
                   Sign in for billing and legal
@@ -1006,6 +1008,7 @@ const generateAiBrief = async (employee) => {
             <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
               {internalPilot ? 'Internal pilot: enter an employee reference in the format EMP-0001. The pilot supports Canada to United Kingdom and up to five records.'
                 : pilotStatus === 'blocked' ? 'Internal pilot access is inactive. Complete legal acceptance under Billing & legal and wait for pilot approval before entering employee records.'
+                : session?.user && onboarding?.billingReady === false ? 'An active trial or subscription is required to add or edit roster records. You can still read, export or delete your records.'
                 : session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification and explicit operator clearance. Do not enter real employee data yet. Free text and travel details may still identify people.'
                 : productionWorkspace && rosterReady ? 'Your company has roster clearance. Enter only the employee details authorized for your organization.'
                 : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}

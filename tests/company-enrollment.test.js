@@ -83,7 +83,7 @@ test('the signed-in contact can view verified agreement links before signing',as
   const alreadyLinked = fixture({existing:true});
   const read = await handleCompanyEnrollment(request({action:'documents'}),env,alreadyLinked.fetcher);
   assert.deepEqual(await read.json(),{available:false});
-  const receipt = {companyName:'Fictional Fixture',signedAt:'2026-12-09T09:00:00Z',releaseId,dpaVersion};
+  const receipt = {companyName:'Fictional Fixture',signedAt:'2026-12-09T09:00:00Z',releaseId,dpaVersion,launchPlan:'founding'};
   const enrolled = fixture({existing:true,receipt});
   const ownReceipt = await handleCompanyEnrollment(request({action:'documents',p_user:'forged'}),env,enrolled.fetcher);
   assert.deepEqual(await ownReceipt.json(),{available:false,receipt});

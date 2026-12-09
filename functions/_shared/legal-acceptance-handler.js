@@ -1,4 +1,4 @@
-import {apiReply,getInternalPilotStatus,readLimitedJson,verifySameOrigin} from './security.js';
+import {apiReply,getInternalPilotStatus,hasCompanyServiceAccess,readLimitedJson,verifySameOrigin} from './security.js';
 import {previewConfig,authenticatePreview} from './billing-preview.js';
 
 const productionLegalRelease = {
@@ -33,7 +33,10 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
     if(typeof value!=='boolean')throw Error('Invalid onboarding response');
     return value;
    }));
-   return apiReply({legalAccepted:checks[0],dpaExecuted:checks[1],...(live?{operatorCleared:checks[2]}:{}),legalReady:checks.every(v=>v===true)});
+   const legalReady = checks.every(v=>v===true);
+   const billingReady = live && legalReady && env.COMPANY_SELF_SERVICE_ENABLED === 'true'
+     ? await hasCompanyServiceAccess(config.url,config.anon,request.headers.get('authorization'),fetcher) : undefined;
+   return apiReply({legalAccepted:checks[0],dpaExecuted:checks[1],...(live?{operatorCleared:checks[2]}:{}),legalReady,billingReady});
   }
   let name,args;
   if(b.action==='status'){

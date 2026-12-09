@@ -26,7 +26,7 @@ const request = (kind, plan = 'standard') => new Request(origin + '/api/billing/
 });
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status});
 
-function checkoutFixture({clearance = true} = {}) {
+function checkoutFixture({clearance = true, offeredPlan = null} = {}) {
   const calls = [];
   const price = LIVE_BILLING_PRICES.standard;
   async function fetcher(url, options) {
@@ -37,10 +37,10 @@ function checkoutFixture({clearance = true} = {}) {
     if (url.endsWith('/has_current_legal_acceptance') || url.endsWith('/has_current_dpa_execution')) return json(true);
     if (url.endsWith('/has_operator_clearance')) return json(clearance);
     if (url.includes('/billing_accounts?on_conflict')) throw Error('Production offer must not create an account');
-    if (url.includes('/billing_accounts?user_id')) return json([{subscription_status:'none',stripe_subscription_id:null,offered_plan:null,billing_hold:false}]);
+    if (url.includes('/billing_accounts?user_id')) return json([{subscription_status:'none',stripe_subscription_id:null,offered_plan:offeredPlan,billing_hold:false}]);
     if (url.endsWith('/prepare_standard_legal_checkout')) {
       assert.deepEqual(JSON.parse(options.body), {p_user:user,p_terms:'commercial-screening-v2'});
-      return clearance
+      return clearance && offeredPlan !== 'founding'
         ? json({attempt_id:attemptId, plan:'standard', state:'reserved', created_at:new Date().toISOString()})
         : json({}, 403);
     }
@@ -93,4 +93,13 @@ test('cleared live company receives only the Standard offer and a bound Stripe s
   assert.deepEqual(await checkout.json(),{url:'https://checkout.stripe.com/c/pay/fixture'});
   assert.ok(calls.findIndex(url => url.endsWith('/prepare_standard_legal_checkout')) <
     calls.findIndex(url => url.startsWith('https://api.stripe.com/')));
+});
+
+test('a reserved Founding slot is shown as Founding and cannot use Standard payment', async () => {
+  const {calls,fetcher} = checkoutFixture({offeredPlan:'founding'});
+  const offer = await handleOffer(request('offer'),env,fetcher);
+  assert.deepEqual(await offer.json(),{plan:'founding',termsVersion:'commercial-screening-v2'});
+  assert.equal((await handleCheckout(request('checkout','founding'),env,fetcher)).status,400);
+  assert.equal((await handleCheckout(request('checkout','standard'),env,fetcher)).status,503);
+  assert.ok(calls.every(url => !url.startsWith('https://api.stripe.com/')));
 });

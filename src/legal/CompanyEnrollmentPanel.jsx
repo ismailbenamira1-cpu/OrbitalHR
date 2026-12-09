@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import {launchTrial, foundingPlan, standardPlan, launchPricing, foundingEnd} from '../data/commercialLaunch.js';
 
 const fields = [
   ['companyName','Company legal name',2,160],
@@ -48,6 +49,9 @@ export default function CompanyEnrollmentPanel({accessToken}) {
     <h3 className="text-lg font-bold text-slate-900">Company agreements recorded</h3>
     <p className="text-sm text-slate-700">{receipt.companyName} signed on {new Date(receipt.signedAt).toLocaleDateString()}.</p>
     <p className="text-sm text-slate-700">Terms and Privacy release {receipt.releaseId} · DPA {receipt.dpaVersion}</p>
+    <p className="text-sm text-slate-700">{receipt.launchPlan === 'founding' ? foundingPlan : standardPlan}</p>
+    <p className="text-sm text-slate-700">{launchTrial}</p>
+    {receipt.launchPlan === 'founding' && <p className="text-sm text-slate-700">{foundingEnd}</p>}
   </section>;
   if (!agreement) return null;
 
@@ -73,6 +77,8 @@ export default function CompanyEnrollmentPanel({accessToken}) {
   return <form onSubmit={sign} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
     <h3 className="text-lg font-bold text-slate-900">Set up your company</h3>
     <p className="text-sm text-slate-700">Use your company work email and sign as the person authorized to bind the company.</p>
+    <p className="text-sm text-slate-700">{launchTrial} {launchPricing}</p>
+    <p className="text-sm text-slate-700">{foundingPlan}. {standardPlan}. {foundingEnd}</p>
     <fieldset disabled={busy} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(([field,label,min,max]) => <label key={field} className="text-sm font-medium text-slate-700">

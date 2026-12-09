@@ -16,6 +16,18 @@ export async function readLimitedJson(request, maxBytes = 100000) {
   try { return { body: JSON.parse(raw) }; } catch { return { error: apiReply({ success: false, error: 'Invalid JSON request.' }, 400) }; }
 }
 
+export async function hasCompanyServiceAccess(url, anonKey, bearer, fetcher = fetch) {
+  const response = await fetcher(url + '/rest/v1/rpc/has_company_service_access', {
+    method: 'POST',
+    headers: {apikey: anonKey, Authorization: bearer, 'Content-Type': 'application/json'},
+    body: '{}',
+    signal: AbortSignal.timeout(7500),
+  });
+  const access = response.ok ? await response.json() : null;
+  if (typeof access !== 'boolean') throw Error('Company billing verification unavailable');
+  return access;
+}
+
 export async function getInternalPilotStatus(url, anonKey, bearer, fetcher = fetch) {
   const response = await fetcher(url + '/rest/v1/rpc/internal_pilot_status', {
     method: 'POST',

@@ -20,6 +20,7 @@ create table company_enrollment.executions (
   organization_id uuid not null unique references public.organizations(id),
   verified_email text not null,
   email_domain text not null unique,
+  trial_signup_number bigint not null unique check (trial_signup_number > 0),
   identity jsonb not null,
   agreement jsonb not null,
   signed_at timestamptz not null
@@ -40,6 +41,8 @@ declare
   release_id text := p_agreement->>'releaseId';
   dpa_version text := p_agreement->>'dpaVersion';
   organization uuid;
+  signup_number bigint;
+  launch_plan text;
   prior company_enrollment.executions;
   signed_at timestamptz := now();
 begin
@@ -122,13 +125,28 @@ begin
      or exists (select 1 from privacy_operations.customer_clearances c where c.user_id=p_user or c.organization_id=organization) then
     return 'account_unavailable';
   end if;
+  -- The allocator lock above makes the first ten committed eligible trial signups
+  -- deterministic. Retries and failed signatures do not use a place.
+  select coalesce(max(trial_signup_number),0) + 1 into signup_number from company_enrollment.executions;
+  launch_plan := case when signup_number <= 10 then 'founding' else 'standard' end;
+  update public.billing_accounts a set offered_plan = launch_plan,
+      reconciliation_version = a.reconciliation_version + 1
+    where a.user_id = p_user and a.subscription_status = 'none'
+      and a.trial_started_at <= signed_at and a.trial_ends_at > signed_at
+      and a.trial_ends_at - a.trial_started_at = interval '240 hours'
+      and a.stripe_customer_id is null and a.stripe_subscription_id is null
+      and a.billing_hold is false and (a.offered_plan is null or a.offered_plan = launch_plan)
+      and not exists (select 1 from public.founding_reservations f where f.user_id=p_user)
+      and not exists (select 1 from public.standard_checkout_attempts t where t.user_id=p_user);
+  if not found then raise exception 'Existing billing history must be preserved'; end if;
+
   if public.record_legal_acceptance(p_user, release_id, p_agreement->>'termsSha', p_agreement->>'privacySha', true, true) is distinct from true then
     raise exception 'Terms record could not be saved';
   end if;
   insert into public.legal_dpa_executions (organization_id,dpa_version,document_sha256,authorized_signatory,executed_at)
     values (organization,dpa_version,p_agreement->>'dpaSha',signatory,signed_at);
-  insert into company_enrollment.executions (user_id,organization_id,verified_email,email_domain,identity,agreement,signed_at)
-    values (p_user,organization,work_email,work_domain,p_identity,p_agreement,signed_at);
+  insert into company_enrollment.executions (user_id,organization_id,verified_email,email_domain,trial_signup_number,identity,agreement,signed_at)
+    values (p_user,organization,work_email,work_domain,signup_number,p_identity,p_agreement,signed_at);
   insert into privacy_operations.customer_clearances (user_id,organization_id,release_id,dpa_version,approved_at)
     values (p_user,organization,release_id,dpa_version,signed_at);
 
@@ -180,7 +198,8 @@ grant execute on function public.can_start_company_enrollment(uuid) to service_r
 create function company_enrollment.receipt(p_user uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('signedAt',e.signed_at,'companyName',e.identity->>'companyName',
-    'releaseId',e.agreement->>'releaseId','dpaVersion',e.agreement->>'dpaVersion')
+    'releaseId',e.agreement->>'releaseId','dpaVersion',e.agreement->>'dpaVersion',
+    'launchPlan',case when e.trial_signup_number <= 10 then 'founding' else 'standard' end)
   from company_enrollment.executions e
   where e.user_id = p_user
 $$;
@@ -193,5 +212,29 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
 $$;
 revoke all on function public.get_company_enrollment_receipt(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.get_company_enrollment_receipt(uuid) to service_role;
+
+-- Gate paid features only for the new cohort. Reading, exporting and deletion
+-- remain available through the existing owner and closure controls.
+grant usage on schema company_enrollment to authenticated;
+create function company_enrollment.has_service_access()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and (
+    not exists (select 1 from company_enrollment.executions e where e.user_id = auth.uid())
+    or coalesce(public.has_billing_entitlement(), false)
+  )
+$$;
+revoke all on function company_enrollment.has_service_access() from public,anon,authenticated,service_role;
+grant execute on function company_enrollment.has_service_access() to authenticated;
+create function public.has_company_service_access()
+returns boolean language sql stable security invoker set search_path = '' as $$
+  select company_enrollment.has_service_access()
+$$;
+revoke all on function public.has_company_service_access() from public,anon,authenticated,service_role;
+grant execute on function public.has_company_service_access() to authenticated;
+create policy enrolled_company_trial_insert on public.employee_rosters as restrictive for insert to authenticated
+  with check ((select company_enrollment.has_service_access()));
+create policy enrolled_company_trial_update on public.employee_rosters as restrictive for update to authenticated
+  using ((select company_enrollment.has_service_access()))
+  with check ((select company_enrollment.has_service_access()));
 
 commit;
