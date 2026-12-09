@@ -1,0 +1,8 @@
+{
+  "releaseId": "commercial-2026-12-09-v4",
+  "dpaVersion": "commercial-dpa-2026-12-09-v3",
+  "termsSha": "785a88ad91bb65b8192a0bc2a331ee75fc3128333d517606b42ecc55d5ac5c46",
+  "privacySha": "a26014a3176afbbc298842b7653e9afa87ab62e86551e3cbcb709e1f3f0be8ae",
+  "dpaSha": "bd3a5c741a93c9fb3ff77f00125e304b5c510eddfbb29515e337829224a3a434",
+  "scheduleSha": "9f1588eedacdecf595feb98b0fdad3393eac87f47d758e8d7ac4c68631332cac"
+}
