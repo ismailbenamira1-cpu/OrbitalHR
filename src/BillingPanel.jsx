@@ -43,7 +43,7 @@ function SubscriptionStatus({userId}){
   <h2 className="text-lg font-bold text-slate-900">Subscription</h2>
   <p role="status" className="mt-2 text-sm text-slate-600">{status}</p>
   <h3 className="mt-4 font-semibold text-slate-900">Subscription plans</h3>
-  <p className="mt-1 text-sm text-slate-600">{launchTrial} {launchPricing}</p>
+  <p className="mt-1 text-sm text-slate-600">At launch: {launchTrial} {launchPricing}</p>
   <p className="mt-1 text-sm text-slate-600">{foundingPlan}. {standardPlan}. Live Checkout is unavailable.</p>
  </section>;
 }

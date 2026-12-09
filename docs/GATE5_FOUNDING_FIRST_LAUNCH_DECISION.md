@@ -1,6 +1,6 @@
 # Founding-first commercial launch
 
-Founder decision, 9 December 2026. Draft for the future MVP release. Production pricing, enrollment and Checkout settings have not been changed.
+Founder decision, 9 December 2026. This decision defines the planned offer. Separate production controls govern enrollment and Checkout.
 
 | Stage | Customer flow |
 | --- | --- |

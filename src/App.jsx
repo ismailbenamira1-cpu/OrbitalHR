@@ -823,7 +823,7 @@ const generateAiBrief = async (employee) => {
             ) : (
               <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
                 <p className="text-sm text-slate-700">Sign in to review the legal documents and view your subscription status.</p>
-                <p className="text-sm text-slate-600">{launchTrial} {launchPricing}</p>
+                <p className="text-sm text-slate-600">At launch: {launchTrial} {launchPricing}</p>
                 <p className="text-sm text-slate-600">{foundingPlan}. {standardPlan}. Live Checkout is unavailable.</p>
                 <button type="button" onClick={() => setShowAuthModal(true)}
                   className="rounded-lg bg-indigo-700 px-3.5 py-2 text-sm font-medium text-white">
