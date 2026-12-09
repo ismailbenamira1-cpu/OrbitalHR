@@ -1,3 +1,4 @@
+import {foundingTermsVersion, liveFoundingCheckoutEnabled} from './founding-live-handler.js';
 import {apiReply} from './security.js';
 import {previewConfig,productionBillingConfig,authenticatePreview,activateTrial,liveStandardCheckoutEnabled} from './billing-preview.js';
 export async function handleOffer(request,env,fetcher=fetch){
@@ -14,12 +15,26 @@ export async function handleOffer(request,env,fetcher=fetch){
    return response.ok&&await response.json()===true;
   }));
   if(!checks.every(Boolean))return apiReply({error:'Current acceptance, signed DPA, and company clearance required'},403);
-  const response=await fetcher(config.url+'/rest/v1/billing_accounts?user_id=eq.'+encodeURIComponent(user)+'&select=subscription_status,stripe_subscription_id,offered_plan,billing_hold',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
+  const response=await fetcher(config.url+'/rest/v1/billing_accounts?user_id=eq.'+encodeURIComponent(user)+'&select=subscription_status,stripe_subscription_id,offered_plan,billing_hold,trial_ends_at',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
   if(!response.ok)throw Error('Billing account unavailable');
   const accounts=await response.json();
   const account=Array.isArray(accounts)&&accounts.length===1?accounts[0]:null;
+  if (account?.subscription_status === 'canceled' && account.offered_plan === 'founding' &&
+      liveFoundingCheckoutEnabled(env)) {
+   const response = await fetcher(config.url + '/rest/v1/rpc/finite_founding_continuation',{
+    method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},
+    body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500),
+   });
+   if (!response.ok) throw Error('Founding completion unavailable');
+   const receipt = await response.json();
+   if (receipt) return apiReply({plan:'standard',termsVersion:'commercial-screening-v2'});
+  }
   if(!account||account.subscription_status!=='none'||account.stripe_subscription_id!==null||account.billing_hold!==false)return apiReply({error:'Account is not eligible for Standard Checkout'},409);
-  if(account.offered_plan==='founding')return apiReply({plan:'founding',termsVersion:'commercial-screening-v2'});
+  if (account.offered_plan === 'founding') {
+   const trialEnd = Date.parse(account.trial_ends_at);
+   const checkoutAvailable = liveFoundingCheckoutEnabled(env) && Number.isFinite(trialEnd) && trialEnd <= Date.now();
+   return apiReply({plan:'founding',termsVersion:foundingTermsVersion,checkoutAvailable});
+  }
   return apiReply({plan:'standard',termsVersion:'commercial-screening-v2'});
  }
  const account=await activateTrial(config,user,fetcher);

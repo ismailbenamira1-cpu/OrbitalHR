@@ -1,3 +1,4 @@
+import {completeLiveFoundingSetup} from './founding-live-handler.js';
 import {lifecycleTypes,reconcileLifecycle} from './stripe-lifecycle-reconciliation.js';
 import {verifyStripeEvent} from './stripe-webhook-verify.js';
 import {apiReply} from './security.js';
@@ -17,6 +18,10 @@ export async function handleBillingWebhook(request,env) {
  if(lifecycleTypes.includes(event.type)) {
  if((live?env.BILLING_LIVE_LIFECYCLE_ENABLED:env.BILLING_LIFECYCLE_TEST_ENABLED)!=='true')return apiReply({error:'Lifecycle disabled'},503);
  try{return apiReply({result:await reconcileLifecycle(event,env,fetch,live)});}catch{return apiReply({error:'Lifecycle requires retry'},503);}
+ }
+ if (live && ['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) {
+  try {return apiReply({result:await completeLiveFoundingSetup(event,env)});}
+  catch {return apiReply({error:'Setup completion requires retry'},503);}
  }
  if(event.type!=='invoice.paid') return apiReply({result:'ignored'});
  if((live?env.BILLING_LIVE_RECONCILIATION_ENABLED:env.BILLING_RECONCILIATION_TEST_ENABLED)!=='true') return apiReply({error:'Reconciliation not enabled'},503);

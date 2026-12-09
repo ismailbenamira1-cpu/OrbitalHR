@@ -1,3 +1,5 @@
+import {foundingTermsVersion, liveFoundingCheckoutEnabled, verifyCompletedFounding} from './founding-live-handler.js';
+import {openFoundingSetup} from './founding-live-schedule.js';
 import {apiReply} from './security.js';
 import {previewConfig,authenticatePreview,productionBillingConfig,liveStandardCheckoutEnabled} from './billing-preview.js';
 import {createAllocatedCheckout,resumeAllocatedCheckout} from './allocated-checkout.js';
@@ -25,15 +27,31 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const raw=await request.text();
  if(raw.length>1024) return apiReply({error:'Invalid request'},400);
  let body;try{body=JSON.parse(raw)}catch{return apiReply({error:'Invalid request'},400)}
- if(!body||body.accepted!==true||(live?body.plan!=='standard':!Object.hasOwn(prices,body.plan))||body.termsVersion!==((live||env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true')?'commercial-screening-v2':'founding-12-standard-v1')) return apiReply({error:'Offer acceptance required'},400);
+ const founding = live && body?.plan === 'founding';
+ const expectedTerms = founding ? foundingTermsVersion
+   : (live || env.LEGAL_ACCEPTANCE_TEST_ENABLED === 'true') ? 'commercial-screening-v2' : 'founding-12-standard-v1';
+ if (!body || body.accepted !== true || !Object.hasOwn(prices,body.plan) || body.termsVersion !== expectedTerms) {
+  return apiReply({error:'Offer acceptance required'},400);
+ }
+ if (founding && !liveFoundingCheckoutEnabled(env)) return apiReply({error:'Founding Checkout unavailable'},503);
  // Opt-in rehearsal only; existing sandbox billing tests remain unaffected.
  if(!live&&env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true'){
   if(await rpc(config,'has_current_legal_acceptance',{p_user:user},fetcher)!==true)return apiReply({error:'Current legal acceptance required'},403);
   if(await rpc(config,'has_current_dpa_execution',{p_user:user},fetcher)!==true)return apiReply({error:'Executed DPA required'},403);
  }
  const transactional=live||env.LEGAL_ACCEPTANCE_TEST_ENABLED==='true';
+ const continuation = live && !founding && liveFoundingCheckoutEnabled(env)
+  ? await rpc(config,'finite_founding_continuation',{p_user:user},fetcher) : null;
+ if (continuation) await verifyCompletedFounding(continuation,key,fetcher);
+ const checkoutFunction = founding ? 'prepare_finite_founding_checkout'
+  : continuation ? 'prepare_standard_after_founding' : 'prepare_standard_legal_checkout';
+ const liveArgs = {p_user:user,p_terms:body.termsVersion};
+ if (continuation) {
+  liveArgs.p_schedule=continuation.schedule_id;
+  liveArgs.p_subscription=continuation.subscription_id;
+ }
  const a=live
-  ? await rpc(config,'prepare_standard_legal_checkout',{p_user:user,p_terms:body.termsVersion},fetcher)
+  ? await rpc(config,checkoutFunction,liveArgs,fetcher)
   : transactional
     ? await rpc(config,'prepare_legal_checkout',{p_user:user,p_plan:body.plan,p_terms:body.termsVersion},fetcher)
     : await rpc(config,'prepare_allocated_attempt',{p_user:user},fetcher);
@@ -43,6 +61,12 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  if(!transactional&&await rpc(config,'record_billing_acceptance',{p_user:user,p_attempt:a.attempt_id,p_plan:a.plan,p_terms:body.termsVersion},fetcher)!==true)throw Error('Acceptance not recorded');
  if(a.stripe_session_id){
  if(a.checkout_origin!==origin) throw Error('Recovery origin mismatch');
+ if (founding) {
+  const resumed = await openFoundingSetup({attempt:{attemptId:a.attempt_id,userId:user,
+    customerId:a.bound_customer_id,sessionId:a.stripe_session_id}, key,fetcher,
+    paymentConfiguration:env.STRIPE_LIVE_FOUNDING_PAYMENT_CONFIGURATION});
+  return apiReply({url:resumed.url});
+ }
  const resumed=await resumeAllocatedCheckout({plan:a.plan,state:a.state,attemptId:a.attempt_id,sessionId:a.stripe_session_id,customerId:a.bound_customer_id,userId:user},key,fetcher,Date.now(),live);
  if(!resumed) return apiReply({error:'Existing checkout requires reconciliation'},409);
  return apiReply({url:resumed.url});
@@ -61,7 +85,10 @@ export async function handleCheckout(request,env,fetcher=fetch) {
  const args={p_user:user,p_attempt:a.attempt_id,p_customer:customer,p_origin:origin};
  const bound=await rpc(config,name,args,fetcher);
  if(bound?.bound_customer_id!==customer||bound.checkout_origin!==args.p_origin||bound.stripe_session_id) throw Error('Binding mismatch');
- const session=await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
+ const session = founding
+  ? await openFoundingSetup({attempt:{attemptId:a.attempt_id,userId:user,customerId:customer},
+    key,fetcher,paymentConfiguration:env.STRIPE_LIVE_FOUNDING_PAYMENT_CONFIGURATION})
+  : await createAllocatedCheckout({plan:a.plan,attemptId:a.attempt_id,createdAt:a.created_at,state:a.state,userId:user,customerId:customer,origin:args.p_origin},key,fetcher,Date.now(),live);
  const final=await rpc(config,name,{...args,p_session:session.sessionId},fetcher);
  if(final?.stripe_session_id!==session.sessionId) throw Error('Session binding failed');
  return apiReply({url:session.url});
