@@ -58,11 +58,11 @@ test('rejected release and database failure fail closed',async()=>{
  assert.equal((await handleLegalAcceptance(req(valid),env,m.fetcher)).status,status);
  }
 });
-test('status returns boolean for authenticated user',async()=>{
+test('status reports that an unverified owner cannot accept',async()=>{
  const m=mock({result:false});
  const r=await handleLegalAcceptance(req({action:'status'}),env,m.fetcher);
  assert.equal(r.status,200);
- assert.deepEqual(await r.json(),{accepted:false});
+ assert.deepEqual(await r.json(),{accepted:false,canAccept:false});
  assert.match(m.calls[2].url,/has_current_legal_acceptance$/);
 });
 
