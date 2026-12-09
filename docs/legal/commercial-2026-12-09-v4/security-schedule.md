@@ -16,11 +16,13 @@ OrbitalHR provides one owner-scoped roster account per enrolled company, with up
 | Stripe | Subscription Checkout, payment processing, customer billing and invoicing. Customers use Stripe-hosted Checkout, and the roster is excluded from the billing integration. The live CAD 99 and CAD 149 monthly prices were verified using the Stripe catalogue. [Stripe DPA](https://stripe.com/legal/dpa) |
 | Amazon Web Services | Backup processing runs on EC2 in US East (Ohio), `us-east-2`. The operator verified that the runner’s root EBS volume is encrypted and configured SSH access from the operator’s IP. The production service completed a verified export on 9 December 2026 and its daily timer is enabled. [AWS GDPR resources and DPA](https://aws.amazon.com/compliance/gdpr-center/) |
 
-The founder confirmed that the supplier terms and DPAs recorded in the vendor register apply to the previously reviewed accounts. AWS account terms and the applicable transfer safeguards for the proposed EC2 workflow still need confirmation. See the [vendor register](GATE5_VENDOR_SUBPROCESSOR_REGISTER_DRAFT.md) and [account evidence](GATE5_LAUNCH_SIGNOFF_LEDGER.md#privacy-operations-checkpoint--8-december-2026).
+AWS Service Terms section 1.14.1 incorporates the AWS Data Processing Addendum when AWS processes Customer Data. Section 1.14.3 incorporates the EU Standard Contractual Clauses when the GDPR applies and the transfer meets that section’s conditions. The AWS terms and this schedule describe different parts of the transfer assessment. OrbitalHR still needs to confirm the agreement covering its AWS account and the safeguards applicable to its backup processing in Ohio. [AWS Service Terms, section 1.14](https://aws.amazon.com/service-terms/)
+
+The founder confirmed the supplier terms and DPAs recorded in the vendor register for the previously reviewed accounts. [Vendor register](../../GATE5_VENDOR_SUBPROCESSOR_REGISTER_DRAFT.md) · [Account evidence](../../GATE5_LAUNCH_SIGNOFF_LEDGER.md#privacy-operations-checkpoint--8-december-2026)
 
 ## Data handling
 
-The application uses signed-in access and owner-scoped database policies. OrbitalHR supports individual row deletion and scoped operator closure. The target for deleting an active roster after verified single-owner closure is within 30 calendar days, subject to applicable holds and earlier legal deadlines. Backups, authentication records, financial records and provider logs follow their own retention schedules. The incident and privacy contact is Ismail Benamira at ismailbenamira1@gmail.com.
+The application uses signed-in access and owner-scoped database policies. OrbitalHR supports individual row deletion and scoped operator closure. The production closure operation erases the active roster and preserves a restricted closure marker. It does not remove the Supabase Auth user. The target for deleting an active roster after verified single-owner closure is within 30 calendar days, subject to applicable holds and earlier legal deadlines. Backups, authentication records, financial records and provider logs follow their own retention schedules. The incident and privacy contact is Ismail Benamira at ismailbenamira1@gmail.com.
 
 ## Backup processing and international transfers
 
@@ -34,10 +36,10 @@ The fictional restore and recovery-key tests passed. Manual and systemd-triggere
 
 | Evidence | Verify and record before enabling signatures |
 | --- | --- |
-| Operator-managed exports | The [R2 EU backup procedure](SUPABASE_FREE_ENCRYPTED_BACKUPS.md) uses client-side encryption and seven-day expiration. Record the first timer-triggered result, a separate protected recovery-key copy, and an isolated production-archive restore. |
+| Operator-managed exports | The [R2 EU backup procedure](../../SUPABASE_FREE_ENCRYPTED_BACKUPS.md) uses client-side encryption and seven-day expiration. Record the first timer-triggered result, a separate protected recovery-key copy, and an isolated production-archive restore. |
 | Authentication and closure | Confirm how long closed-account identifiers, login records and sessions remain in Supabase Auth or operator records, and who reviews or removes them. Capture the configured settings and the retention policy separately. |
 | Billing records | Record the OrbitalHR schedule for customer billing and accounting records and the Stripe account evidence for any fixed provider retention term. Explain legally required exceptions and Stripe’s independent processing where applicable. |
-| International processing | Identify the applicable subprocessor locations and transfer safeguards for operational data outside the primary Supabase database region. Processor agreements and service-specific lists supply the evidence. |
+| International processing | Record the account-level AWS agreement and the safeguards that apply to the Ohio backup workflow. Confirm the applicable provider locations and transfer arrangements for other operational data. |
 | Signature package | Publish the customer-ready DPA and this schedule with synchronized version IDs and hashes. Register the exact documents with the updated Terms and Privacy Notice before opening enrollment. |
 
 The founder confirmed that Brevo remains the authentication email sender with its existing tracking behavior and deferred Cloudflare and Brevo administrator two-factor authentication. This decision is recorded separately from the provider retention and transfer evidence.
