@@ -1,5 +1,6 @@
 import BillingPanel from './BillingPanel.jsx';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
+import CompanyEnrollmentPanel from './legal/CompanyEnrollmentPanel.jsx';
 import { evaluateEmployee } from './data/evaluateEmployee.js';
 import { countStayDays, MAX_RECORDED_STAY_DAYS, utcStayDate } from './data/stayDays.js';
 import TurnstileWidget from './TurnstileWidget.jsx';
@@ -811,10 +812,13 @@ const generateAiBrief = async (employee) => {
           <section id="company-setup" aria-labelledby="company-setup-title" className="scroll-mt-6 space-y-3">
             <h2 id="company-setup-title" className="text-xl font-bold text-slate-900">Billing &amp; legal</h2>
             {session?.access_token ? (
-              <div className="grid items-start gap-4 md:grid-cols-2">
-                <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>
-                <BillingPanel session={session} />
-              </div>
+              <>
+                <CompanyEnrollmentPanel key={session.user.id} accessToken={session.access_token} />
+                <div className="grid items-start gap-4 md:grid-cols-2">
+                  <LegalAcceptancePanel key={session.user.id} accessToken={session.access_token}/>
+                  <BillingPanel session={session} />
+                </div>
+              </>
             ) : (
               <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
                 <p className="text-sm text-slate-700">Sign in to review the legal documents and view your subscription status.</p>

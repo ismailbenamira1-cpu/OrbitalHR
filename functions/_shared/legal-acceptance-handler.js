@@ -60,7 +60,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
  }catch(e){const allowed=['Closure verification unavailable','Invalid closure response','Release lookup unavailable','Published manifest mismatch','Invalid release response','Invalid effective date','Published assets unavailable','Published document unavailable','Document too large','Published document fingerprint mismatch','Legal database unavailable','Invalid legal response','Company verification unavailable'];return apiReply({error:'Legal acceptance temporarily unavailable',diagnostic:allowed.includes(e?.message)?e.message:'Legal verification failed'},503);}
 }
 
-async function currentRelease(config,env,request,fetcher){
+export async function currentRelease(config,env,request,fetcher){
    const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:{apikey:config.service},signal:AbortSignal.timeout(7500)});
    if(!res.ok)throw Error('Release lookup unavailable');
    const rows=await res.json();
@@ -87,7 +87,7 @@ async function currentRelease(config,env,request,fetcher){
    return {approved:true,id:r.release_id,termsSha:r.terms_sha256,privacySha:r.privacy_sha256,termsUrl:root+'terms.html',privacyUrl:root+'privacy.html'};
   }
 
-function legalProductionConfig(env,request){
+export function legalProductionConfig(env,request){
  const url='https://icqxruzjlnykxvpgzoyh.supabase.co';
  if(!verifySameOrigin(request)||env.SUPABASE_URL!==url||env.VITE_SUPABASE_URL!==url||env.BILLING_PRODUCTION_SUPABASE_URL!==url||!env.BILLING_PRODUCTION_ANON_KEY||!env.BILLING_PRODUCTION_SERVICE_ROLE_KEY)return null;
  return {url,anon:env.BILLING_PRODUCTION_ANON_KEY,service:env.BILLING_PRODUCTION_SERVICE_ROLE_KEY};

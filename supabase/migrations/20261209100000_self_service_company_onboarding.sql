@@ -1,0 +1,150 @@
+begin;
+
+create schema company_enrollment;
+revoke all on schema company_enrollment from public, anon, authenticated, service_role;
+grant usage on schema company_enrollment to service_role;
+
+-- Register only complete, approved online-signature packages. No release is seeded.
+create table company_enrollment.signature_releases (
+  release_id text not null references public.legal_releases(release_id),
+  dpa_version text not null references public.legal_dpa_releases(dpa_version),
+  schedule_sha256 text not null check (schedule_sha256 ~ '^[a-f0-9]{64}$'),
+  enabled_at timestamptz not null,
+  disabled_at timestamptz,
+  primary key (release_id, dpa_version, schedule_sha256)
+);
+alter table company_enrollment.signature_releases enable row level security;
+
+create table company_enrollment.executions (
+  user_id uuid primary key references auth.users(id),
+  organization_id uuid not null unique references public.organizations(id),
+  verified_email text not null,
+  email_domain text not null unique,
+  identity jsonb not null,
+  agreement jsonb not null,
+  signed_at timestamptz not null
+);
+alter table company_enrollment.executions enable row level security;
+revoke all on all tables in schema company_enrollment from public, anon, authenticated, service_role;
+
+create function company_enrollment.complete(p_user uuid, p_identity jsonb, p_agreement jsonb)
+returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  work_email text;
+  work_domain text;
+  company_name text := p_identity->>'companyName';
+  company_address text := p_identity->>'companyAddress';
+  signatory text := p_identity->>'signatory';
+  signatory_role text := p_identity->>'signatoryRole';
+  release_id text := p_agreement->>'releaseId';
+  dpa_version text := p_agreement->>'dpaVersion';
+  organization uuid;
+  prior company_enrollment.executions;
+  signed_at timestamptz := now();
+begin
+  if not coalesce(
+    jsonb_typeof(p_identity) = 'object'
+    and char_length(p_identity::text) <= 2048
+    and char_length(trim(company_name)) between 2 and 160
+    and char_length(trim(company_address)) between 8 and 300
+    and char_length(trim(signatory)) between 2 and 120
+    and char_length(trim(signatory_role)) between 2 and 120
+    and jsonb_typeof(p_agreement) = 'object'
+    and char_length(p_agreement::text) <= 2048
+    and p_agreement @> '{"termsAccepted":true,"privacyAcknowledged":true,"dpaSigned":true,"authorizedToBind":true,"workerNoticesConfirmed":true}'::jsonb,
+    false
+  ) then return 'invalid'; end if;
+
+  -- Coordinate with release changes, closure and existing company provisioning.
+  if not pg_catalog.pg_try_advisory_xact_lock(724105,1)
+     or not pg_catalog.pg_try_advisory_xact_lock(724107,pg_catalog.hashtext(p_user::text)) then
+    raise exception 'Enrollment coordination busy' using errcode = '55P03';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(8675309);
+
+  select lower(email) into work_email from auth.users
+   where id = p_user and email_confirmed_at is not null for update;
+  if work_email is null or exists (select 1 from public.manual_account_closures c where c.user_id = p_user) then
+    return 'ineligible';
+  end if;
+  work_domain := split_part(work_email,'@',2);
+  if work_domain !~ '^[a-z0-9]([a-z0-9.-]{1,137})\.[a-z]{2,24}$'
+     or char_length(work_domain) > 140
+     or work_domain in ('gmail.com','googlemail.com','outlook.com','hotmail.com','live.com','msn.com','yahoo.com','yahoo.ca','icloud.com','me.com','aol.com','proton.me','protonmail.com','pm.me','gmx.com','mail.com','fastmail.com','hey.com','example.com','example.org','example.net') then
+    return 'work_email_required';
+  end if;
+
+  if not exists (
+    select 1 from company_enrollment.signature_releases r
+    join public.legal_releases l on l.release_id = r.release_id
+    join public.legal_dpa_releases d on d.dpa_version = r.dpa_version
+    where r.release_id = p_agreement->>'releaseId' and r.dpa_version = p_agreement->>'dpaVersion'
+      and r.schedule_sha256 = p_agreement->>'scheduleSha'
+      and r.enabled_at <= signed_at and r.disabled_at is null
+      and l.approved and l.effective_at <= signed_at and l.terms_sha256 = p_agreement->>'termsSha'
+      and l.privacy_sha256 = p_agreement->>'privacySha'
+      and d.approved and d.effective_at <= signed_at and d.document_sha256 = p_agreement->>'dpaSha'
+  ) then return 'release_unavailable'; end if;
+
+  select * into prior from company_enrollment.executions e where e.user_id = p_user;
+  if found then
+    if prior.verified_email = work_email and prior.identity = p_identity and prior.agreement = p_agreement
+       and public.has_current_legal_acceptance(p_user) and public.has_current_dpa_execution(p_user)
+       and public.has_operator_clearance(p_user) then return 'complete'; end if;
+    return 'account_unavailable';
+  end if;
+  if exists (select 1 from public.organization_memberships m where m.user_id = p_user)
+     or exists (select 1 from public.organization_billing_owners b where b.user_id = p_user)
+     or exists (select 1 from public.billing_accounts a where a.user_id = p_user)
+     or exists (select 1 from company_enrollment.executions e where e.email_domain = work_domain)
+     or exists (
+       select 1 from public.organization_billing_owners b join auth.users u on u.id = b.user_id
+       where split_part(lower(u.email),'@',2) = work_domain
+     ) then return 'account_unavailable'; end if;
+
+  organization := public.onboard_verified_company(p_user, company_name, 'selfserve:' || work_domain);
+  if public.record_legal_acceptance(p_user, release_id, p_agreement->>'termsSha', p_agreement->>'privacySha', true, true) is distinct from true then
+    raise exception 'Terms record could not be saved';
+  end if;
+  insert into public.legal_dpa_executions (organization_id,dpa_version,document_sha256,authorized_signatory,executed_at)
+    values (organization,dpa_version,p_agreement->>'dpaSha',signatory,signed_at);
+  insert into company_enrollment.executions (user_id,organization_id,verified_email,email_domain,identity,agreement,signed_at)
+    values (p_user,organization,work_email,work_domain,p_identity,p_agreement,signed_at);
+  insert into privacy_operations.customer_clearances (user_id,organization_id,release_id,dpa_version,approved_at)
+    values (p_user,organization,release_id,dpa_version,signed_at);
+
+  if public.has_operator_clearance(p_user) is distinct from true then
+    raise exception 'Company clearance could not be saved';
+  end if;
+  return 'complete';
+end;
+$$;
+revoke all on function company_enrollment.complete(uuid,jsonb,jsonb) from public,anon,authenticated,service_role;
+grant execute on function company_enrollment.complete(uuid,jsonb,jsonb) to service_role;
+
+create function public.complete_company_enrollment(p_user uuid,p_identity jsonb,p_agreement jsonb)
+returns text language sql security invoker set search_path = '' as $$
+  select company_enrollment.complete(p_user,p_identity,p_agreement)
+$$;
+revoke all on function public.complete_company_enrollment(uuid,jsonb,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.complete_company_enrollment(uuid,jsonb,jsonb) to service_role;
+
+create function company_enrollment.receipt(p_user uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('signedAt',e.signed_at,'companyName',e.identity->>'companyName',
+    'releaseId',e.agreement->>'releaseId','dpaVersion',e.agreement->>'dpaVersion')
+  from company_enrollment.executions e
+  where e.user_id = p_user
+$$;
+revoke all on function company_enrollment.receipt(uuid) from public,anon,authenticated,service_role;
+grant execute on function company_enrollment.receipt(uuid) to service_role;
+
+create function public.get_company_enrollment_receipt(p_user uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select company_enrollment.receipt(p_user)
+$$;
+revoke all on function public.get_company_enrollment_receipt(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.get_company_enrollment_receipt(uuid) to service_role;
+
+commit;
