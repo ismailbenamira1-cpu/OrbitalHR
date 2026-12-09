@@ -1,7 +1,7 @@
 import { billingServiceHeaders } from "./billing-preview.js";
 import {FOUNDING_RECURRING_POLICY} from '../../supabase/functions/_shared/founding-recurring-policy.js';
 import {apiReply} from './security.js';
-import {previewConfig,productionBillingConfig,authenticatePreview,activateTrial} from './billing-preview.js';
+import {previewConfig,productionBillingConfig,authenticatePreview,activateTrial,readBillingAccount} from './billing-preview.js';
 export async function handleOffer(request,env,fetcher=fetch){
  try{
  const live=new URL(request.url).origin==='https://orbitalhr.pages.dev';
@@ -26,7 +26,9 @@ export async function handleOffer(request,env,fetcher=fetch){
    if (await result.json() !== true) return apiReply({error:message},403);
   }
  }
- const account=await activateTrial(config,user,fetcher);
+ const account=schedulePreview?await readBillingAccount(config,user,fetcher):await activateTrial(config,user,fetcher);
+ if(!account)return apiReply({error:'Complete company setup before viewing an offer.'},403);
+ if(schedulePreview&&account.entitlement==='trial')return apiReply({error:'Paid Checkout opens after your free trial ends.'},409);
  if(account.subscription_status!=='none')return apiReply({error:'Existing subscription'},409);
  const r=await fetcher(config.url+'/rest/v1/rpc/allocate_billing_plan',{method:'POST',headers:{...billingServiceHeaders(config),'Content-Type':'application/json'},body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)});
  if(!r.ok)throw Error('Allocation unavailable');

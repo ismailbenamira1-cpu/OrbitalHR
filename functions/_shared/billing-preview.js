@@ -32,10 +32,19 @@ export async function activateTrial(config, userId, fetcher = fetch) {
   const base = config.url + '/rest/v1/billing_accounts';
   const insert = await fetcher(base + '?on_conflict=user_id', { method:'POST', headers:{...headers, Prefer:'resolution=ignore-duplicates,return=minimal'}, body:JSON.stringify({user_id:userId}), signal:AbortSignal.timeout(7500) });
   if (!insert.ok) throw Error('activation failed');
+  const account = await readBillingAccount(config,userId,fetcher);
+  if (!account) throw Error('account missing');
+  return account;
+}
+
+export async function readBillingAccount(config,userId,fetcher) {
+  const headers = billingServiceHeaders(config);
+  const base = config.url + '/rest/v1/billing_accounts';
   const res = await fetcher(base + '?user_id=eq.' + encodeURIComponent(userId) + '&select=trial_started_at,trial_ends_at,subscription_status,paid_through,billing_hold', {headers, signal:AbortSignal.timeout(7500)});
   if (!res.ok) throw Error('lookup failed');
   const rows = await res.json();
-  if (!Array.isArray(rows) || rows.length !== 1) throw Error('account missing');
+  if (!Array.isArray(rows) || rows.length > 1) throw Error('account lookup failed');
+  if (!rows.length) return null;
   return {...rows[0], entitlement:billingEntitlement(rows[0])};
 }
 export async function handleTrial(request, env, fetcher = fetch) {
@@ -64,6 +73,16 @@ export async function handleTrial(request, env, fetcher = fetch) {
       const res=await fetcher(config.url+'/rest/v1/rpc/is_verified_billing_owner',{method:'POST',headers:{...billingServiceHeaders(config),'Content-Type':'application/json'},body:JSON.stringify({p_user:id}),signal:AbortSignal.timeout(7500)});
       if(!res.ok)return apiReply({error:'Company verification unavailable'},503);
       if(await res.json()!==true)return apiReply({error:'Company verification required'},403);
+    }
+    if (new URL(request.url).origin === 'https://gate5-restricted-db-runtime.orbitalhr.pages.dev') {
+      const fixture = await fetcher(config.url+'/rest/v1/rpc/is_company_rehearsal_user',{
+       method:'POST',headers:{...billingServiceHeaders(config),'Content-Type':'application/json'},
+       body:JSON.stringify({p_user:id}),signal:AbortSignal.timeout(7500),
+      });
+      if(!fixture.ok)throw Error('Staging trial eligibility unavailable');
+      if(await fixture.json()===true){
+       return apiReply(await readBillingAccount(config,id,fetcher)??{subscription_status:null,entitlement:null});
+      }
     }
     return apiReply(await activateTrial(config,id,fetcher));
   } catch { return apiReply({error:'Billing temporarily unavailable'},503); }

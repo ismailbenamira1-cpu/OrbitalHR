@@ -1,10 +1,15 @@
 import React,{useState,useEffect,useRef} from 'react';
+import CompanyEnrollmentPanel from './legal/CompanyEnrollmentPanel.jsx';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 const live=import.meta.env.VITE_BILLING_LIVE_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://icqxruzjlnykxvpgzoyh.supabase.co'&&window.location.origin==='https://orbitalhr.pages.dev';
 const enabled=live||import.meta.env.VITE_BILLING_PREVIEW_ENABLED==='true'&&import.meta.env.VITE_SUPABASE_URL==='https://clijflnmtyqjexocbjqq.supabase.co';
 export default function BillingPanel({session}){
  if(!enabled||!session?.user?.id)return null;
- return <BillingAccount key={session.user.id} session={session}/>;
+ return <React.Fragment key={session.user.id}>
+  {window.location.origin==='https://gate5-restricted-db-runtime.orbitalhr.pages.dev'&&
+   <CompanyEnrollmentPanel accessToken={session.access_token}/>}
+  <BillingAccount session={session}/>
+ </React.Fragment>;
 }
 function BillingAccount({session}){
  const [account,setAccount]=useState(null),[offer,setOffer]=useState(null),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -60,7 +65,7 @@ function BillingAccount({session}){
  const days=account?Math.max(0,Math.ceil((Date.parse(account.trial_ends_at)-Date.now())/86400000)):0;
  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Billing preview">
  <p className="text-xs font-semibold uppercase text-indigo-700">{live?'Billing':'Billing · Test preview'}</p>
- <h2 className="mt-1 text-lg font-bold text-slate-900">{!account?'Subscription':account.entitlement==='trial'?'Free trial — '+days+' days remaining':account.entitlement==='paid'?'Active subscription':'Subscription inactive'}</h2>
+ <h2 className="mt-1 text-lg font-bold text-slate-900">{!account||account.subscription_status===null?'Subscription':account.entitlement==='trial'?'Free trial — '+days+' days remaining':account.entitlement==='paid'?'Active subscription':'Subscription inactive'}</h2>
  <p className="mt-2 text-sm text-slate-600">10-day free trial. No card required or automatic conversion. Monthly subscription in CAD; cancel before renewal.</p>
  {!live&&<LegalAcceptancePanel key={token} accessToken={token}/>}
  {account?.subscription_status==='none'&&<button disabled={busy} onClick={()=>action('offer')} className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">View subscription offer</button>}
@@ -73,7 +78,7 @@ function BillingAccount({session}){
   ? <a href={checkoutLink.href} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Open Stripe test checkout (new tab)</a>
   : <button disabled={live||!accepted||busy} onClick={()=>action('checkout')} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy?'Preparing checkout…':live?'Continue to secure checkout':'Continue to test checkout'}</button>}
  </div>}
- {account&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
+ {account?.subscription_status&&account.subscription_status!=='none'&&<button disabled={busy} onClick={()=>action('portal')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Manage billing</button>}
  {setupStatus&&<p role="status" className="mt-3 text-sm">{setupStatus}</p>}
  {scheduleAttempt&&window.location.origin==='https://gate5-restricted-db-runtime.orbitalhr.pages.dev'&&<button disabled={busy} onClick={()=>action('schedule')} className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50">Create sandbox schedule</button>}
  {error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}

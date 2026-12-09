@@ -58,7 +58,7 @@ export async function handleLegalAcceptance(request,env,fetcher=fetch){
  }catch(e){const allowed=['Closure verification unavailable','Invalid closure response','Release lookup unavailable','Published manifest mismatch','Invalid release response','Invalid effective date','Published assets unavailable','Published document unavailable','Document too large','Published document fingerprint mismatch','Legal database unavailable','Invalid legal response'];return apiReply({error:'Legal acceptance temporarily unavailable',diagnostic:allowed.includes(e?.message)?e.message:'Legal verification failed'},503);}
 }
 
-async function currentRelease(config,env,request,fetcher){
+export async function currentRelease(config,env,request,fetcher){
    const res=await fetcher(config.url+'/rest/v1/legal_releases?select=release_id,terms_sha256,privacy_sha256,effective_at&approved=eq.true&limit=2',{headers:billingServiceHeaders(config),signal:AbortSignal.timeout(7500)});
    if(!res.ok)throw Error('Release lookup unavailable');
    const rows=await res.json();
