@@ -35,7 +35,14 @@ The fictional PostgreSQL 17 export survived the R2 round trip byte for byte. The
 
 4. Run `systemctl daemon-reload` and start the service once. Check its exit status, the object checksum, and the seven-day bucket rule. Rehearse recovering a fictional backup with the operator-held key before enabling the timer. The timer uses 03:30 UTC daily and catches up a missed run when the host comes back online. Monitor the age of the last verified object and investigate any failed or missed run.
 
-An AWS EC2 runner can use an encrypted root EBS volume and encrypted attached volumes. Prefer an approved EU region for the runner. If the account only supports another region, confirm the processing location in the security schedule before using it for production data. Review EC2 and EBS cost before launching the instance.
+The founder selected a proposed AWS EC2 runner in US East (Ohio), subject to safeguards and cost review. Use an encrypted root EBS volume and encrypted attached volumes. The [security schedule](SELF_SERVICE_DPA_SECURITY_SCHEDULE_DRAFT.md) records the US processing step before upload to the EU bucket.
+
+## Check AWS cost before launch
+
+1. Open AWS **Billing and Cost Management → Credits** and record the remaining balance and expiration. Check the account plan expiration separately because credits may expire at a different time. Credits temporarily offset eligible usage.
+2. In [AWS Pricing Calculator](https://calculator.aws/), create an estimate for **Amazon EC2** in **US East (Ohio)**. For an initial estimate, use one Linux **t3.micro**, shared tenancy, On-Demand, running **730 hours per month**. Confirm that this instance type is available to the AWS project before using it in the launch configuration.
+3. Add one encrypted **8 GiB General Purpose SSD (gp3)** root volume with default IOPS and throughput. Add the cost of any public IPv4 address the instance will use. One address at the published US$0.005 hourly rate is about US$3.65 across 730 hours before any applicable allowances. Account for projected transfer to R2 and any separately selected networking services. The estimate assumes no NAT gateway or snapshots.
+4. Compare the gross monthly estimate with the confirmed eligible credits and expiration. Confirm the ongoing price and chosen configuration before launching. [AWS VPC and IPv4 pricing](https://aws.amazon.com/vpc/pricing/)
 
 The backup command requires TLS certificate and hostname verification for PostgreSQL. Only ciphertext is staged on disk, and uploads are verified before the service reports success.
 
