@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import LegalDocumentLinks from './LegalDocumentLinks.jsx';
 import {launchTrial, foundingPlan, standardPlan, launchPricing, foundingEnd} from '../data/commercialLaunch.js';
 
 const fields = [
@@ -21,6 +22,7 @@ export default function CompanyEnrollmentPanel({accessToken}) {
   const [receipt,setReceipt] = useState(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
+  const [packageUnavailable,setPackageUnavailable] = useState(false);
 
   async function request(body, signal) {
     return fetch('/api/billing/company-enrollment', {
@@ -33,13 +35,15 @@ export default function CompanyEnrollmentPanel({accessToken}) {
     setAgreement(null);
     setReceipt(null);
     setError('');
+    setPackageUnavailable(false);
     const controller = new AbortController();
     request({action:'documents'},controller.signal)
-      .then(response => response.ok ? response.json() : null)
+      .then(response => response.json())
       .then(data => {
         if (controller.signal.aborted) return;
         if (data?.available === true) setAgreement(data.agreement);
         if (data?.receipt) setReceipt(data.receipt);
+        setPackageUnavailable(data?.code === 'signature_package_unavailable');
       })
       .catch(() => {});
     return () => controller.abort();
@@ -49,10 +53,14 @@ export default function CompanyEnrollmentPanel({accessToken}) {
     <h3 className="text-lg font-bold text-slate-900">Company agreements recorded</h3>
     <p className="text-sm text-slate-700">{receipt.companyName} signed on {new Date(receipt.signedAt).toLocaleDateString()}.</p>
     <p className="text-sm text-slate-700">Terms and Privacy release {receipt.releaseId} · DPA {receipt.dpaVersion}</p>
+    <LegalDocumentLinks release={receipt.documents}/>
     <p className="text-sm text-slate-700">{receipt.launchPlan === 'founding' ? foundingPlan : standardPlan}</p>
     <p className="text-sm text-slate-700">{launchTrial}</p>
     {receipt.launchPlan === 'founding' && <p className="text-sm text-slate-700">{foundingEnd}</p>}
   </section>;
+  if (packageUnavailable) return <p role="status" className="rounded-xl border bg-white p-4 text-sm text-slate-700">
+    Company agreements are temporarily unavailable. You can review the published Terms and Privacy Notice below.
+  </p>;
   if (!agreement) return null;
 
   async function sign(event) {
@@ -79,6 +87,7 @@ export default function CompanyEnrollmentPanel({accessToken}) {
     <p className="text-sm text-slate-700">Use your company work email and sign as the person authorized to bind the company.</p>
     <p className="text-sm text-slate-700">{launchTrial} {launchPricing}</p>
     <p className="text-sm text-slate-700">{foundingPlan}. {standardPlan}. {foundingEnd}</p>
+    <LegalDocumentLinks release={agreement}/>
     <fieldset disabled={busy} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(([field,label,min,max]) => <label key={field} className="text-sm font-medium text-slate-700">
@@ -87,11 +96,7 @@ export default function CompanyEnrollmentPanel({accessToken}) {
             className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2" />
         </label>)}
       </div>
-      <ul className="flex flex-wrap gap-3 text-sm text-indigo-700">
-        {[['Terms of Service',agreement.termsUrl],['Privacy Notice',agreement.privacyUrl],
-          ['Data Processing Agreement',agreement.dpaUrl],['Security schedule',agreement.scheduleUrl]]
-          .map(([label,url]) => <li key={label}><a href={url} target="_blank" rel="noopener noreferrer" className="underline">{label}</a></li>)}
-      </ul>
+
       <div className="space-y-2">
         {confirmations.map(([field,label]) => <label key={field} className="flex items-start gap-2 text-sm text-slate-700">
           <input type="checkbox" name={field} required className="mt-1" />{label}

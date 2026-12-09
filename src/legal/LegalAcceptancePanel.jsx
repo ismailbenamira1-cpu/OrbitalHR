@@ -1,10 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import LegalAcceptanceControls from './LegalAcceptanceControls.jsx';
+import LegalDocumentLinks from './LegalDocumentLinks.jsx';
 export default function LegalAcceptancePanel({accessToken}){
  const [release,setRelease]=useState(null),[accepted,setAccepted]=useState(false),[canAccept,setCanAccept]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  // The production API verifies eligibility and the release before enabling acceptance.
  const production=window.location.origin==='https://orbitalhr.pages.dev';
- const enabled=production||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'&&window.location.origin==='https://gate5-billing-foundation.orbitalhr.pages.dev';
+ const enabled=production||import.meta.env.VITE_LEGAL_ACCEPTANCE_TEST_ENABLED==='true'&&
+  import.meta.env.VITE_SUPABASE_URL==='https://clijflnmtyqjexocbjqq.supabase.co';
  async function call(body,signal){
   const res=await fetch('/api/billing/legal-acceptance',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(body),signal});
   const data=await res.json();
@@ -40,5 +42,19 @@ export default function LegalAcceptancePanel({accessToken}){
   }
   finally{setBusy(false);}
  }
- return <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Legal documents</h2>{!release&&!error&&<p>Checking legal documents…</p>}{error&&<p role="alert">{error}</p>}{release&&(accepted?<p role="status">Legal acceptance recorded.</p>:canAccept?<LegalAcceptanceControls release={release} onAccept={accept} busy={busy}/>:<p role="status">Only a verified company owner can record legal acceptance. Contact OrbitalHR support if your company verification is pending.</p>)}</section>;
+ return <section className="space-y-2 rounded-xl border bg-white p-4">
+  <h2 className="font-semibold">Legal documents</h2>
+  {!release&&!error&&<p>Checking legal documents…</p>}
+  {error&&<p role="alert">{error}</p>}
+  {release&&accepted&&<>
+   <p role="status">Legal acceptance recorded.</p>
+   <LegalDocumentLinks release={release}/>
+  </>}
+  {release&&!accepted&&(canAccept
+   ? <LegalAcceptanceControls release={release} onAccept={accept} busy={busy}/>
+   : <>
+    <LegalDocumentLinks release={release}/>
+    <p role="status">Only a verified company owner can record legal acceptance. Complete company setup if your company verification is pending.</p>
+   </>)}
+ </section>;
 }

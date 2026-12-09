@@ -86,7 +86,12 @@ test('the signed-in contact can view verified agreement links before signing',as
   const receipt = {companyName:'Fictional Fixture',signedAt:'2026-12-09T09:00:00Z',releaseId,dpaVersion,launchPlan:'founding'};
   const enrolled = fixture({existing:true,receipt});
   const ownReceipt = await handleCompanyEnrollment(request({action:'documents',p_user:'forged'}),env,enrolled.fetcher);
-  assert.deepEqual(await ownReceipt.json(),{available:false,receipt});
+  assert.deepEqual(await ownReceipt.json(),{available:false,receipt:{...receipt,documents:{
+    termsUrl:'/legal/releases/'+releaseId+'/terms.html',
+    privacyUrl:'/legal/releases/'+releaseId+'/privacy.html',
+    dpaUrl:'/legal/company-onboarding/'+dpaVersion+'/agreement.md',
+    scheduleUrl:'/legal/company-onboarding/'+dpaVersion+'/security-schedule.md',
+  }}});
 });
 
 test('altered, stale or incomplete agreements never reach company enrollment',async () => {
