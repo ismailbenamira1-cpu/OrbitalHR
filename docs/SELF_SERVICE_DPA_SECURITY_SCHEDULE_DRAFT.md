@@ -1,6 +1,6 @@
 # OrbitalHR self-service commercial security schedule
 
-Draft for release review, 9 December 2026. The execution record supplies the customer’s legal name and address, signatory’s name and role, verified work email, signed document versions, and signing date.
+Production evidence reviewed on 9 December 2026. Customer signature awaits the outstanding retention and transfer evidence below. The execution record supplies the customer’s legal name and address, signatory’s name and role, verified work email, signed document versions, and signing date.
 
 ## Processing and access
 
@@ -8,10 +8,10 @@ OrbitalHR provides one owner-scoped roster account per enrolled company, with up
 
 | Provider | Confirmed scope and evidence |
 | --- | --- |
-| Supabase | Authentication and database hosting. The production database and its database backups are assigned to Stockholm (eu-north-1). The Free plan documents one day of API and Postgres log retention. |
-| Cloudflare | Pages, hosting and security services, including Turnstile. The observed account had no Logpush jobs. Cloudflare documents 24 hours of Zero Trust Free Access authentication logs and 18 months of administrator activity logs. |
-| Brevo | Auth email delivery, including recipient addresses and delivery metadata. The account has one-month transactional log retention and disables new message previews. Brevo confirmed that click tracking rewrites authentication links on this account. The staging sign-in completed with this configuration. |
-| Stripe | Subscription Checkout, payment processing, customer billing and invoicing. Customers use Stripe-hosted Checkout, and the roster is excluded from the billing integration. |
+| Supabase | Authentication and database hosting. The production project is in Stockholm (eu-north-1) and the organization is on Free. The Free plan documents one day for API and Postgres logs and excludes the managed daily backups offered on paid plans. OrbitalHR chose to stay on Free for now. An operator-generated export follows its actual storage and disposal arrangements. Supabase Pro was considered as a future option with seven days of managed daily backups. [Supabase DPA](https://supabase.com/legal/customer-resources/data-processing-addendum) · [Backup documentation](https://supabase.com/docs/guides/platform/backups) |
+| Cloudflare | Pages, hosting and security services, including Turnstile. The observed account had no Logpush jobs. Cloudflare documents 24 hours of Zero Trust Free Access authentication logs and 18 months of administrator activity logs. Cloudflare processes edge requests and operational metadata across its network. [Cloudflare DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) |
+| Brevo | Auth email delivery, including recipient addresses and delivery metadata. The account has one-month transactional log retention and disables new message previews. Brevo confirmed that click tracking rewrites authentication links on this account. The staging sign-in completed with this configuration. [Brevo terms and DPA](https://www.brevo.com/legal/termsofuse/) |
+| Stripe | Subscription Checkout, payment processing, customer billing and invoicing. Customers use Stripe-hosted Checkout, and the roster is excluded from the billing integration. The live CAD 99 and CAD 149 monthly prices were verified using the Stripe catalogue. [Stripe DPA](https://stripe.com/legal/dpa) |
 
 The founder confirmed that the supplier terms and DPAs recorded in the vendor register apply to these accounts. See the [vendor register](GATE5_VENDOR_SUBPROCESSOR_REGISTER_DRAFT.md) and [account evidence](GATE5_LAUNCH_SIGNOFF_LEDGER.md#privacy-operations-checkpoint--8-december-2026).
 
@@ -21,4 +21,12 @@ The application uses signed-in access and owner-scoped database policies. Orbita
 
 ## Evidence to complete before publishing this schedule
 
-Record provider processing locations and applicable transfers for operational data outside the primary database region. Record actual production backup retention, auth record retention and live Stripe billing retention. Record the founder’s release decision for the disclosed Brevo tracking and deferred administrator MFA. Confirm the customer-facing wording against the approved DPA before publishing the final version and storing its fingerprint in the signing register.
+| Evidence | Verify and record before enabling signatures |
+| --- | --- |
+| Operator-managed exports | Identify the approved encrypted storage location for commercial backups and the actual expiry or rotation period. Verify that deletion requests are reapplied after a restore. The earlier encrypted restore rehearsal establishes recoverability for that copy. |
+| Authentication and closure | Confirm how long closed-account identifiers, login records and sessions remain in Supabase Auth or operator records, and who reviews or removes them. Capture the configured settings and the retention policy separately. |
+| Billing records | Record the OrbitalHR schedule for customer billing and accounting records and the Stripe account evidence for any fixed provider retention term. Explain legally required exceptions and Stripe’s independent processing where applicable. |
+| International processing | Identify the applicable subprocessor locations and transfer safeguards for operational data outside the primary Supabase database region. Processor agreements and service-specific lists supply the evidence. |
+| Signature package | Publish the customer-ready DPA and this schedule with synchronized version IDs and hashes. Register the exact documents with the updated Terms and Privacy Notice before opening enrollment. |
+
+The founder confirmed that Brevo remains the authentication email sender with its existing tracking behavior and deferred Cloudflare and Brevo administrator two-factor authentication. This decision is recorded separately from the provider retention and transfer evidence.

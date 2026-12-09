@@ -1,4 +1,4 @@
-import {transitionFoundingPrice} from './founding-price-transition.js';
+import {validateFiniteSchedule} from './founding-live-schedule.js';
 import {validateAllocatedInvoice} from './allocated-invoice-validation.js';
 const STAGING='https://clijflnmtyqjexocbjqq.supabase.co';
 const valid=(id,prefix)=>typeof id==='string'&&new RegExp('^'+prefix+'_[A-Za-z0-9]+$').test(id);
@@ -25,7 +25,21 @@ export async function reconcileStripeInvoice(event,env,fetcher=fetch,live=false)
  const session=await stripe('checkout/sessions/'+attempt.stripe_session_id);
  const charge=await stripe('charges/'+invoice.charge);
  if(charge.id!==invoice.charge||charge.livemode!==live||charge.customer!==customer||charge.invoice!==id||charge.status!=='succeeded'||charge.paid!==true||charge.captured!==true||charge.refunded!==false||charge.disputed!==false||charge.amount_refunded!==0||charge.currency!=='cad'||charge.amount_captured!==invoice.amount_paid||charge.payment_method_details?.type!=='card')throw Error('Charge not eligible');
- const args=validateAllocatedInvoice({account,attempt,session,subscription,invoice,line:invoice.lines?.data?.[0]},live);
+ let finiteSchedule = null;
+ if (live && account.offered_plan === 'founding') {
+  finiteSchedule = await json(url + '/rest/v1/rpc/finite_founding_receipt',{
+   method:'POST',headers:dbHeaders,body:JSON.stringify({p_user:account.user_id,p_attempt:attempt.attempt_id}),
+  });
+  if (!finiteSchedule || !valid(finiteSchedule.schedule_id,'sub_sched') ||
+      subscription.schedule !== finiteSchedule.schedule_id || subscription.cancel_at !== finiteSchedule.end_at) {
+   throw Error('Founding billing cap could not be verified');
+  }
+  const schedule = await stripe('subscription_schedules/' + finiteSchedule.schedule_id);
+  if (schedule.id !== finiteSchedule.schedule_id || schedule.subscription !== subscription.id ||
+      schedule.status !== 'active') throw Error('Unexpected Founding schedule');
+  validateFiniteSchedule(schedule,{customerId:customer,attemptId:attempt.attempt_id},finiteSchedule);
+ }
+ const args=validateAllocatedInvoice({account,attempt,session,subscription,invoice,line:invoice.lines?.data?.[0],finiteSchedule},live);
  const result=await json(url+'/rest/v1/rpc/apply_allocated_payment',{method:'POST',headers:dbHeaders,body:JSON.stringify({...args,p_event:event.id})});
  if(!['applied','duplicate','duplicate_invoice'].includes(result))throw Error('Unexpected reconciliation result');
  // Run on duplicate delivery too: payment may have committed before a failed Stripe update.

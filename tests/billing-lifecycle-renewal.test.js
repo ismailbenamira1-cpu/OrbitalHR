@@ -1,3 +1,4 @@
+import {LIVE_BILLING_PRICES} from '../functions/_shared/billing-live-prices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reconcileLifecycle} from '../functions/_shared/stripe-lifecycle-reconciliation.js';
@@ -52,3 +53,19 @@ test('valid paid renewal returns next coverage and version',()=>{
  assert.equal(r.p_version,8);assert.equal(r.p_invoice,'in_renewal');
 });
 for(const [name,mutate] of [['unpaid invoice',f=>f.invoice.paid=false],['future coverage',f=>f.now=f.line.period.start*1000-1],['wrong customer',f=>f.invoice.customer='cus_other'],['incomplete checkout',f=>f.session.status='open'],['wrong price',f=>f.line.price.id='price_other'],['inactive subscription',f=>f.subscription.status='past_due'],['live invoice',f=>f.invoice.livemode=true]])test('reject '+name,()=>{const f=renewal();mutate(f);assert.throws(()=>validateAllocatedInvoice(f));});
+
+
+test('a production Founding invoice can grant coverage only inside its verified schedule', () => {
+ const f=renewal();
+ Object.assign(f.attempt,{stripe_session_id:'cs_live_fixture'});
+ Object.assign(f.session,{id:'cs_live_fixture',mode:'setup',livemode:true,
+  payment_status:'no_payment_required',subscription:null,payment_intent:null});
+ Object.assign(f.subscription,{livemode:true,schedule:'sub_sched_fixture'});
+ f.invoice.livemode=true;
+ f.line.price.id=LIVE_BILLING_PRICES.founding.id;
+ f.finiteSchedule={schedule_id:'sub_sched_fixture',start_at:f.line.period.start,end_at:f.line.period.end};
+ assert.equal(validateAllocatedInvoice(f,true).p_plan,'founding');
+ assert.throws(()=>validateAllocatedInvoice({...f,finiteSchedule:null},true),/schedule required/);
+ f.line.period.end++;
+ assert.throws(()=>validateAllocatedInvoice(f,true),/schedule coverage/);
+});

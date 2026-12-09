@@ -98,7 +98,7 @@ test('cleared live company receives only the Standard offer and a bound Stripe s
 test('a reserved Founding slot is shown as Founding and cannot use Standard payment', async () => {
   const {calls,fetcher} = checkoutFixture({offeredPlan:'founding'});
   const offer = await handleOffer(request('offer'),env,fetcher);
-  assert.deepEqual(await offer.json(),{plan:'founding',termsVersion:'commercial-screening-v2'});
+  assert.deepEqual(await offer.json(),{plan:'founding',termsVersion:'commercial-founding-finite-v1',checkoutAvailable:false});
   assert.equal((await handleCheckout(request('checkout','founding'),env,fetcher)).status,400);
   assert.equal((await handleCheckout(request('checkout','standard'),env,fetcher)).status,503);
   assert.ok(calls.every(url => !url.startsWith('https://api.stripe.com/')));
