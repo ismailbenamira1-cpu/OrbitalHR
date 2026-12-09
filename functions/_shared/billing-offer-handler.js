@@ -18,7 +18,8 @@ export async function handleOffer(request,env,fetcher=fetch){
   if(!response.ok)throw Error('Billing account unavailable');
   const accounts=await response.json();
   const account=Array.isArray(accounts)&&accounts.length===1?accounts[0]:null;
-  if(!account||account.subscription_status!=='none'||account.stripe_subscription_id!==null||account.offered_plan==='founding'||account.billing_hold!==false)return apiReply({error:'Account is not eligible for Standard Checkout'},409);
+  if(!account||account.subscription_status!=='none'||account.stripe_subscription_id!==null||account.billing_hold!==false)return apiReply({error:'Account is not eligible for Standard Checkout'},409);
+  if(account.offered_plan==='founding')return apiReply({plan:'founding',termsVersion:'commercial-screening-v2'});
   return apiReply({plan:'standard',termsVersion:'commercial-screening-v2'});
  }
  const account=await activateTrial(config,user,fetcher);
