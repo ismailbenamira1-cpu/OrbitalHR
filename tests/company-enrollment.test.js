@@ -42,7 +42,7 @@ function fixture({existing = false, receipt = null, outcome = 'complete'} = {}) 
     calls.push(url);
     if (url.endsWith('/auth/v1/user')) return json({id:user,aud:'authenticated',email_confirmed_at:'2026-12-01'});
     if (url.includes('/manual_account_closures?')) return json([]);
-    if (url.endsWith('/is_verified_billing_owner')) return json(existing);
+    if (url.endsWith('/can_start_company_enrollment')) return json(!existing);
     if (url.endsWith('/get_company_enrollment_receipt')) {
       assert.equal(JSON.parse(options.body).p_user,user);
       return json(receipt);
@@ -82,7 +82,7 @@ test('the signed-in contact can view verified agreement links before signing',as
 
   const alreadyLinked = fixture({existing:true});
   const read = await handleCompanyEnrollment(request({action:'documents'}),env,alreadyLinked.fetcher);
-  assert.deepEqual(await read.json(),{available:false,receipt:null});
+  assert.deepEqual(await read.json(),{available:false});
   const receipt = {companyName:'Fictional Fixture',signedAt:'2026-12-09T09:00:00Z',releaseId,dpaVersion};
   const enrolled = fixture({existing:true,receipt});
   const ownReceipt = await handleCompanyEnrollment(request({action:'documents',p_user:'forged'}),env,enrolled.fetcher);

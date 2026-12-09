@@ -95,16 +95,33 @@ begin
        and public.has_operator_clearance(p_user) then return 'complete'; end if;
     return 'account_unavailable';
   end if;
-  if exists (select 1 from public.organization_memberships m where m.user_id = p_user)
-     or exists (select 1 from public.organization_billing_owners b where b.user_id = p_user)
-     or exists (select 1 from public.billing_accounts a where a.user_id = p_user)
-     or exists (select 1 from company_enrollment.executions e where e.email_domain = work_domain)
+  if exists (select 1 from company_enrollment.executions e where e.email_domain = work_domain)
      or exists (
        select 1 from public.organization_billing_owners b join auth.users u on u.id = b.user_id
-       where split_part(lower(u.email),'@',2) = work_domain
+       where u.id <> p_user and split_part(lower(u.email),'@',2) = work_domain
      ) then return 'account_unavailable'; end if;
 
-  organization := public.onboard_verified_company(p_user, company_name, 'selfserve:' || work_domain);
+  -- A previously verified external owner may sign for their own company only.
+  select b.organization_id into organization from public.organization_billing_owners b
+    join public.organizations o on o.id=b.organization_id
+    where b.user_id=p_user and o.lifecycle_state='active'
+      and o.verified_company_key not like 'internal:%'
+      and lower(trim(o.display_name)) = lower(trim(company_name))
+    for update of o nowait;
+  if organization is null then
+    if exists (select 1 from public.organization_memberships m where m.user_id = p_user)
+       or exists (select 1 from public.organization_billing_owners b where b.user_id = p_user)
+       or exists (select 1 from public.billing_accounts a where a.user_id = p_user) then
+      return 'account_unavailable';
+    end if;
+    organization := public.onboard_verified_company(p_user, company_name, 'selfserve:' || work_domain);
+  elsif not public.is_verified_billing_owner(p_user)
+     or (select count(*) from public.organization_memberships m where m.user_id=p_user or m.organization_id=organization) <> 1
+     or (select count(*) from public.organization_billing_owners b where b.user_id=p_user or b.organization_id=organization) <> 1
+     or exists (select 1 from public.legal_dpa_executions e where e.organization_id=organization)
+     or exists (select 1 from privacy_operations.customer_clearances c where c.user_id=p_user or c.organization_id=organization) then
+    return 'account_unavailable';
+  end if;
   if public.record_legal_acceptance(p_user, release_id, p_agreement->>'termsSha', p_agreement->>'privacySha', true, true) is distinct from true then
     raise exception 'Terms record could not be saved';
   end if;
@@ -130,6 +147,35 @@ returns text language sql security invoker set search_path = '' as $$
 $$;
 revoke all on function public.complete_company_enrollment(uuid,jsonb,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.complete_company_enrollment(uuid,jsonb,jsonb) to service_role;
+
+create function company_enrollment.can_start(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from company_enrollment.executions e where e.user_id=p_user)
+    and (
+      exists (
+        select 1 from public.organization_billing_owners b
+        join public.organizations o on o.id=b.organization_id
+        where b.user_id=p_user and o.lifecycle_state='active' and o.verified_company_key not like 'internal:%'
+          and public.is_verified_billing_owner(p_user)
+          and not exists (select 1 from public.legal_dpa_executions e where e.organization_id=o.id)
+          and not exists (select 1 from privacy_operations.customer_clearances c where c.user_id=p_user or c.organization_id=o.id)
+      )
+      or (
+        not exists (select 1 from public.organization_billing_owners b where b.user_id=p_user)
+        and not exists (select 1 from public.organization_memberships m where m.user_id=p_user)
+        and not exists (select 1 from public.billing_accounts a where a.user_id=p_user)
+      )
+    )
+$$;
+revoke all on function company_enrollment.can_start(uuid) from public,anon,authenticated,service_role;
+grant execute on function company_enrollment.can_start(uuid) to service_role;
+
+create function public.can_start_company_enrollment(p_user uuid)
+returns boolean language sql stable security invoker set search_path = '' as $$
+  select company_enrollment.can_start(p_user)
+$$;
+revoke all on function public.can_start_company_enrollment(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.can_start_company_enrollment(uuid) to service_role;
 
 create function company_enrollment.receipt(p_user uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$

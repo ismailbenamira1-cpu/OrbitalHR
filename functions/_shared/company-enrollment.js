@@ -87,20 +87,15 @@ export async function handleCompanyEnrollment(request, env, fetcher = fetch) {
     if (!body || !['documents','sign'].includes(body.action)) return apiReply({error:'Invalid request'},400);
 
     if (body.action === 'documents') {
-      const result = await fetcher(config.url + '/rest/v1/rpc/is_verified_billing_owner', {
-        method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},
-        body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500),
-      });
-      const hasOwner = result.ok ? await result.json() : null;
-      if (typeof hasOwner !== 'boolean') return apiReply({available:false},503);
-      if (hasOwner) {
-        const receipt = await fetcher(config.url + '/rest/v1/rpc/get_company_enrollment_receipt', {
-          method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},
-          body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500),
-        });
-        if (!receipt.ok) return apiReply({available:false},503);
-        return apiReply({available:false,receipt:await receipt.json()},200);
-      }
+      const options = {method:'POST',headers:{apikey:config.service,'Content-Type':'application/json'},
+        body:JSON.stringify({p_user:user}),signal:AbortSignal.timeout(7500)};
+      const receipt = await fetcher(config.url + '/rest/v1/rpc/get_company_enrollment_receipt',options);
+      if (!receipt.ok) return apiReply({available:false},503);
+      const recorded = await receipt.json();
+      if (recorded) return apiReply({available:false,receipt:recorded},200);
+      const eligibility = await fetcher(config.url + '/rest/v1/rpc/can_start_company_enrollment',options);
+      if (!eligibility.ok) return apiReply({available:false},503);
+      if (await eligibility.json() !== true) return apiReply({available:false},200);
     }
 
     const agreement = await verifiedPackage(env, request, config, fetcher);
