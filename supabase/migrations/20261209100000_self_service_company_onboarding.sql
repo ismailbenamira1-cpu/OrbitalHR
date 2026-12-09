@@ -85,6 +85,7 @@ begin
       and l.approved and l.effective_at <= signed_at and l.terms_sha256 = p_agreement->>'termsSha'
       and l.privacy_sha256 = p_agreement->>'privacySha'
       and d.approved and d.effective_at <= signed_at and d.document_sha256 = p_agreement->>'dpaSha'
+    for share of r
   ) then return 'release_unavailable'; end if;
 
   select * into prior from company_enrollment.executions e where e.user_id = p_user;
