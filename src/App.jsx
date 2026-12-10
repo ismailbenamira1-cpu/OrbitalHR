@@ -131,7 +131,7 @@ function VisaStayCell({ employee }) {
           <p>Check Schengen entry and exit dates.</p>
         </div>
       ) : visa.limit === null && (
-        <p className="mt-1 text-[11px] text-slate-600">Edit the record to enter the stay granted at entry.</p>
+        <p className="mt-1 text-[11px] text-slate-600">Check the current visit’s dates and enter the stay granted at entry.</p>
       )}
     </>
   );
@@ -430,6 +430,7 @@ export default function App() {
             currentSetup: row.current_setup,
             certificateStatus: row.certificate_status || 'Not filed',
             visaAuthorizedDays: row.visa_authorized_days ?? null,
+            mexicoContinuousVisitorStay: row.mexico_continuous_visitor_stay === true,
             visaExtensionStatus: row.visa_extension_status || 'Not approved',
             visaExtendedDays: row.visa_extended_days ?? null,
           }));
@@ -569,6 +570,7 @@ export default function App() {
     if (visaFields.visa_extension_status === 'Approved' && !visaCheck.extensionApproved) { alert('Approved total must exceed the initial grant and be within the modeled extension ceiling.'); return; }
     const rosterRecord = {
       ...visaFields,
+      mexico_continuous_visitor_stay: employee.hostRegion === 'Mexico' && employee.mexicoContinuousVisitorStay === true,
       employee_name: employee.name,
       home_country: employee.homeCountry,
       host_region: employee.hostRegion,
@@ -1067,6 +1069,7 @@ const generateAiBrief = async (employee) => {
                   daysUsed: countStayDays(empForm.daysUsed, empForm.stayDaysAsOf),
                   stayDaysAsOf: null,
                   visaAuthorizedDays: null,
+                  mexicoContinuousVisitorStay: false,
                   visaExtensionStatus: 'Not approved',
                   visaExtendedDays: null,
                 })}
@@ -1120,6 +1123,13 @@ const generateAiBrief = async (employee) => {
               <label className="text-xs text-slate-700">Actual initial authorised stay (days, from entry record)
                 <input type="number" min={1} max={365} step={1} value={empForm.visaAuthorizedDays ?? ''} onChange={(e) => setEmpForm({ ...empForm, visaAuthorizedDays: e.target.value === '' ? null : Number(e.target.value) })} className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </label>
+              {!internalPilot && empForm.hostRegion === 'Mexico' && (
+                <label className="flex items-start gap-2 text-xs text-slate-700">
+                  <input type="checkbox" checked={empForm.mexicoContinuousVisitorStay === true}
+                    onChange={(event) => setEmpForm({ ...empForm, mexicoContinuousVisitorStay: event.target.checked })} />
+                  Recorded days are from one continuous visit under ordinary visitor status in Mexico.
+                </label>
+              )}
               {!internalPilot && ['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion) && <>
                 <label className="text-xs text-slate-700">Extension decision
                   <select value={empForm.visaExtensionStatus || 'Not approved'} onChange={(e) => setEmpForm({ ...empForm, visaExtensionStatus: e.target.value, visaExtendedDays: null })} className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">

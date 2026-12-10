@@ -178,7 +178,14 @@ export function evaluatePillars(emp) {
       out[p] = { ...c, level, days, action: SS_NO_AGREEMENT_ACTIONS[level] };
       return;
     }
-    if (p === 'visa' && c.reviewRequired) { out[p] = { ...c, level: 'WATCH', days, action: host === 'Schengen Area' ? 'Review dated travel history for the rolling 90/180 allowance and national work permission.' : 'Record the actual authorised stay granted at entry before relying on a countdown.' }; return; }
+    if (p === 'visa' && c.reviewRequired) {
+      const exceedsVisitorCeiling = host === 'Mexico' && emp.mexicoContinuousVisitorStay === true && days > c.extendedLimit;
+      let action = 'Check the current visit’s dates and record the stay granted at entry before relying on a countdown.';
+      if (exceedsVisitorCeiling) action = `Urgent review: this continuous visitor stay exceeds the ${c.extendedLimit}-day ceiling. Verify the entry grant and current immigration status.`;
+      if (host === 'Schengen Area') action = 'Review dated travel history for the rolling 90/180 allowance and national work permission.';
+      out[p] = { ...c, level: exceedsVisitorCeiling ? 'CRITICAL' : 'WATCH', days, action };
+      return;
+    }
     if (c.reviewRequired) {
       const review = { ...c, level: 'WATCH', days, action: SCHENGEN_NOTICE };
       out[p] = p === 'pe' ? { ...review, subRisks: { pe: { ...c.pePolicy, level: 'WATCH', days, action: SCHENGEN_NOTICE }, taxResidency: { ...c.taxResidency, level: 'WATCH', days, action: SCHENGEN_NOTICE } } } : review;
