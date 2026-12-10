@@ -6,7 +6,7 @@ These four files are the candidate Terms, Privacy Notice, Data Processing Agreem
 
 - Record the applicable AWS account agreement and transfer safeguards for the Ohio runner.
 - Record the retention periods for closed-account authentication identifiers and operator records, and for OrbitalHR billing and accounting records. Identify separate provider retention where applicable.
-- Record the successful scheduled backup, production-archive restore in isolation, and separate protected recovery-key copy.
+- Record the successful scheduled backup. The isolated production-archive restore and recovery from a separate encrypted key copy passed on 10 December 2026.
 - Approve these exact versions after filling the security schedule from that evidence. Refresh the fingerprints after any edit.
 
 ## Publication and activation
