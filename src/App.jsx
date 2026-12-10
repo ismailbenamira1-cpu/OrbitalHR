@@ -35,6 +35,7 @@ import { HOMES, HOSTS, PILLARS, PILLAR_TITLES, evaluatePillars, hostSummary, wor
 const exampleHeadcount = 5;
 const examplePayrollProcessingMonthlyCad = 110;
 const exampleSoftwareAndPayrollMonthlyCad = standardMonthlyCad + exampleHeadcount * examplePayrollProcessingMonthlyCad;
+const schengenCalculatorUrl = 'https://home-affairs.ec.europa.eu/short-stay-calculator_en';
 
 const DEFAULT_EMPLOYEES = [
   {
@@ -115,6 +116,27 @@ function ConfidenceBadge({ conf }) {
   return <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{label[conf] || label.verify}</span>;
 }
 
+function VisaStayCell({ employee }) {
+  const visa = employee.pillars.visa;
+  const stayText = visa.limit === null ? `${employee.daysUsed} days recorded` : `${employee.daysUsed} / ${visa.limit}d`;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-slate-900">{stayText}</span>
+        <LevelBadge level={visa.level} />
+      </div>
+      {visa.rollingWindowDays ? (
+        <div className="mt-1 space-y-0.5 text-[11px] text-slate-600">
+          <p>Short-stay rule: {visa.shortStayAllowanceDays} days in any rolling {visa.rollingWindowDays} days</p>
+          <p>Check Schengen entry and exit dates.</p>
+        </div>
+      ) : visa.limit === null && (
+        <p className="mt-1 text-[11px] text-slate-600">Edit the record to enter the stay granted at entry.</p>
+      )}
+    </>
+  );
+}
+
 function PillarMeter({ p }) {
   if (p.reviewRequired) return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-amber-900"><strong>{p.pillar === 'visa' ? 'Authorised stay review required' : 'Country-specific review required'}</strong><p>{p.action}</p></div>;
   return (
@@ -172,8 +194,9 @@ function MatrixPanel() {
                     <td key={p} className="px-3 py-2">
                       <div className="text-slate-700">{c.rule}</div>
                       <div className="mt-1 font-semibold text-indigo-700">
-                        {c.reviewRequired ? (p === 'visa' ? (c.host === 'Schengen Area' ? 'Rolling travel history required' : 'Actual entry grant required') : 'No regional legal limit — review required') : `Internal screening: Watch ${c.watchAt} · Critical ${c.criticalAt} · Limit ${c.limit}d`}
+                        {c.reviewRequired ? (p === 'visa' ? (c.rollingWindowDays ? 'Check Schengen entry and exit dates' : 'Record the stay granted at entry') : 'Identify the destination country for review') : `Internal screening: Watch ${c.watchAt} · Critical ${c.criticalAt} · Limit ${c.limit}d`}
                       </div>
+                      {c.rollingWindowDays && <a href={schengenCalculatorUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-indigo-700 underline">European Commission short-stay calculator</a>}
                       <div className="text-[10px] uppercase text-slate-400"><ConfidenceBadge conf={c.conf} /></div>
                     </td>
                   );
@@ -1094,7 +1117,7 @@ const generateAiBrief = async (employee) => {
                   <span className="block text-xs text-slate-500">Adds one day at midnight UTC, up to 365. Turn it off when the stay ends.</span>
                 </span>
               </label>
-              <label className="text-xs text-slate-700">Actual initial authorised stay (days; blank if unknown)
+              <label className="text-xs text-slate-700">Actual initial authorised stay (days, from entry record)
                 <input type="number" min={1} max={365} step={1} value={empForm.visaAuthorizedDays ?? ''} onChange={(e) => setEmpForm({ ...empForm, visaAuthorizedDays: e.target.value === '' ? null : Number(e.target.value) })} className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               </label>
               {!internalPilot && ['Thailand','Philippines','Indonesia'].includes(empForm.hostRegion) && <>
@@ -1160,10 +1183,7 @@ const generateAiBrief = async (employee) => {
                     </td>
                     <td className="px-4 py-3.5 font-medium text-slate-800">{emp.hostRegion}</td>
                     <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900">{emp.daysUsed} / {emp.rule.visaLimitDays === null ? 'unknown' : emp.rule.visaLimitDays + 'd'}</span>
-                        <LevelBadge level={emp.pillars.visa.level} />
-                      </div>
+                      <VisaStayCell employee={emp} />
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col gap-1">
@@ -1220,7 +1240,8 @@ const generateAiBrief = async (employee) => {
                 <Globe className="h-4 w-4" /> Pillar 6: Visa & Right-to-Work Tracking
               </div>
               <p className="text-sm font-semibold text-slate-900">{selectedEmployee.rule.visaRuleShort}</p>
-              <p className="text-xs text-slate-600">Pathway: {selectedEmployee.rule.visaPathway}</p>{selectedEmployee.rule.regionalPlaceholder && <p className="text-xs text-amber-800">90/180 short-stay screening only; verify rolling travel history and national work permission.</p>}
+              <p className="text-xs text-slate-600">Pathway: {selectedEmployee.rule.visaPathway}</p>
+              {selectedEmployee.pillars.visa.rollingWindowDays && <a href={schengenCalculatorUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-indigo-700 underline">Check dated trips in the European Commission short-stay calculator</a>}
               <p className="text-xs text-slate-600">{selectedEmployee.pillars.visa.detail} Extension status: {selectedEmployee.pillars.visa.visaExtensionStatus}.</p><PillarMeter p={selectedEmployee.pillars.visa} />
             </div>
 

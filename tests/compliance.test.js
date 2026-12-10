@@ -49,8 +49,10 @@ test('covered corridor still uses certificate schedule',()=>{
   assert.equal(evaluatePillars(e).ss.level,'WATCH');
   assert.equal(evaluatePillars({...e,certificateStatus:'Issued'}).ss.level,'OK');
 });
-test('Schengen unknown values and review actions',()=>{
+test('Schengen short-stay reference does not supply an employee countdown',()=>{
   const e=evaluate(employee({hostRegion:'Schengen Area',daysUsed:74}));
+  assert.equal(e.pillars.visa.shortStayAllowanceDays,90);
+  assert.equal(e.pillars.visa.rollingWindowDays,180);
   for(const p of Object.values(e.pillars)){assert.equal(p.limit,null);assert.equal(p.level,'WATCH');}
   for(const key of ['visaDaysLeft','taxDaysLeft','peDaysLeft','minDaysToCliff','annualOrbitalLocalCost'])assert.equal(e[key],null);
   for(const key of ['taxResidencyDays','peAlertBaseDays','localPayrollMonthlyUSD','entitySetupOneTimeUSD'])assert.equal(hostSummary('Schengen Area')[key],null);
