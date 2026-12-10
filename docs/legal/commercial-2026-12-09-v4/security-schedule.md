@@ -30,13 +30,12 @@ The primary database remains in Stockholm, Sweden. The Ohio runner reads the aut
 
 The job uploads only ciphertext over HTTPS to the private EU R2 bucket, then downloads the object and compares its bytes before reporting success. The daily objects expire under the seven-day lifecycle policy. The runner removes local ciphertext after processing. Recovery will use an isolated environment, with recorded deletions and revocations reapplied before restoring access.
 
-The daily backup schedule is active. On 10 December 2026, OrbitalHR downloaded its separately encrypted recovery-key copy from private off-site storage, verified the checksum, and used the recovered key to decrypt a corrected production archive. An isolated PostgreSQL instance on the encrypted Ohio host restored all seven covered schemas. Roster access controls and operator privileges passed verification. The temporary database was removed after the test. The first timer-triggered result and confirmation of applicable AWS terms and transfer safeguards remain to be recorded.
+The first scheduled backup verified its encrypted R2 upload by read-back on 10 December 2026. The updated exporter generated the separate seven-schema archive tested later that day. On 10 December 2026, OrbitalHR downloaded its separately encrypted recovery-key copy from private off-site storage, verified the checksum, and used the recovered key to decrypt a corrected production archive. An isolated PostgreSQL instance on the encrypted Ohio host restored all seven covered schemas. Roster access controls and operator privileges passed verification. The temporary database was removed after the test. Confirmation of applicable AWS terms and transfer safeguards remains open.
 
 ## Evidence to complete before publishing this schedule
 
 | Evidence | Verify and record before enabling signatures |
 | --- | --- |
-| Operator-managed exports | The [R2 EU backup procedure](../../SUPABASE_FREE_ENCRYPTED_BACKUPS.md) uses client-side encryption and seven-day expiration. Record the first timer-triggered result. The production restore and off-site recovery-key copy were verified on 10 December 2026. |
 | Authentication and closure | Confirm how long closed-account identifiers, login records and sessions remain in Supabase Auth or operator records, and who reviews or removes them. Capture the configured settings and the retention policy separately. |
 | Billing records | Record the OrbitalHR schedule for customer billing and accounting records and the Stripe account evidence for any fixed provider retention term. Explain legally required exceptions and Stripe’s independent processing where applicable. |
 | International processing | Record the account-level AWS agreement and the safeguards that apply to the Ohio backup workflow. Confirm the applicable provider locations and transfer arrangements for other operational data. |
