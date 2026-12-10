@@ -29,7 +29,7 @@ export async function loadOwnedRoster(request, env) {
       visaExtensionStatus:row.visa_extension_status,
       visaExtendedDays:row.visa_extended_days
     }));
-    const evaluated=employees.map(e=>evaluateEmployee(e,employees,599,55));
+    const evaluated=employees.map(e=>evaluateEmployee(e,employees,599));
     return { employees:evaluated.map(e=>({ id:e.id,...reportingEmployee(e) })) };
   } catch {
     return { error: apiReply({ success:false,error:'Unable to load your saved roster.' },503) };

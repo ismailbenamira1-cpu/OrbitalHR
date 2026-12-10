@@ -1,6 +1,6 @@
 import { evaluatePillars, hostSummary, worstLevel } from './corridors.js';
 
-export function evaluateEmployee(emp, allEmployees, eorMonthlyFee, orbitalMonthlyFee) {
+export function evaluateEmployee(emp, allEmployees, eorMonthlyFee, orbitalMonthlyFee = 0) {
   const pillars = evaluatePillars(emp);
   const rule = { ...hostSummary(emp.hostRegion), visaLimitDays: pillars.visa.limit };
   const regionalHeadcount = allEmployees.filter((e) => e.hostRegion === emp.hostRegion).length;

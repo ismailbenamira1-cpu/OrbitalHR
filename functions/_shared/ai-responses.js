@@ -6,7 +6,7 @@ const detail = t => [`Screening status: ${level(t?.level)}.`,t?.reviewRequired ?
 const payroll = e => {
   if(e.regionalPlaceholder) return 'HOLD: Specify the actual host country before assessing local payroll or an entity.';
   if(!e.payrollReviewEligible) return 'HOLD: No payroll transition is recommended by this screening. Resolve immigration, employer PE, tax and social-security questions independently before considering a change.';
-  const estimate=e.potentialAnnualEorSavingsUSD != null ? ` Indicative annual EOR fee comparison: USD ${e.potentialAnnualEorSavingsUSD}; not guaranteed and excludes legal, entity, employer tax and setup costs.` : '';
+  const estimate=e.potentialAnnualEorSavingsUSD != null ? ` Indicative annual EOR fee comparison: USD ${e.potentialAnnualEorSavingsUSD} before software, legal, entity, employer tax and setup costs.` : '';
   return `OPTIONAL FEASIBILITY REVIEW: ${value(e.payrollReview)}. This is not approval to switch payroll.${estimate}`;
 };
 const actionLines = e => Array.isArray(e.complianceActions) && e.complianceActions.length
