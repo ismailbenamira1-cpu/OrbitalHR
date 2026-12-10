@@ -1,5 +1,5 @@
 import BillingPanel from './BillingPanel.jsx';
-import {launchTrial, foundingPlan, standardPlan, launchPricing} from './data/commercialLaunch.js';
+import {launchTrial, foundingPlan, standardPlan, standardMonthlyCad, launchPricing} from './data/commercialLaunch.js';
 import LegalAcceptancePanel from './legal/LegalAcceptancePanel.jsx';
 import CompanyEnrollmentPanel from './legal/CompanyEnrollmentPanel.jsx';
 import { evaluateEmployee } from './data/evaluateEmployee.js';
@@ -31,6 +31,10 @@ import {
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { HOMES, HOSTS, PILLARS, PILLAR_TITLES, evaluatePillars, hostSummary, worstLevel, buildMatrix } from './data/corridors';
+
+const exampleHeadcount = 5;
+const examplePayrollProcessingMonthlyCad = 110;
+const exampleSoftwareAndPayrollMonthlyCad = standardMonthlyCad + exampleHeadcount * examplePayrollProcessingMonthlyCad;
 
 const DEFAULT_EMPLOYEES = [
   {
@@ -306,7 +310,6 @@ export default function App() {
   const [filterMode, setFilterMode] = useState('ALL');
   const [rosterSearch, setRosterSearch] = useState('');
   const [eorFee, setEorFee] = useState(599);
-  const [orbitalFee, setOrbitalFee] = useState(55);
 
   const [showEmpForm, setShowEmpForm] = useState(false);
 
@@ -429,8 +432,8 @@ export default function App() {
       ...e,
       daysUsed: countStayDays(e.daysUsed, e.stayDaysAsOf, today),
     }));
-    return roster.map(e => evaluateEmployee(e, roster, eorFee, orbitalFee));
-  }, [employees, today, eorFee, orbitalFee]);
+    return roster.map(e => evaluateEmployee(e, roster, eorFee));
+  }, [employees, today, eorFee]);
 
   const filteredEmployees = useMemo(() => {
     if (filterMode === 'CLIFF') return evaluated.filter((e) => e.isCliffAlert);
@@ -887,10 +890,10 @@ const generateAiBrief = async (employee) => {
               <DollarSign className="h-4 w-4 text-emerald-600" />
             </div>
             <p className="mt-2 text-2xl font-bold text-emerald-950">
-              ${kpis.totalAnnualSavings.toLocaleString()}/yr
+              USD ${kpis.totalAnnualSavings.toLocaleString()}/yr
             </p>
             <p className="mt-1 text-xs text-emerald-800">
-              {kpis.graduateCount} feasibility reviews; savings are illustrative
+              {kpis.graduateCount} feasibility reviews. Estimate before software costs.
             </p>
           </div>
         </div>
@@ -906,13 +909,13 @@ const generateAiBrief = async (employee) => {
                 EOR vs. Local Payroll — Simplified, Non-binding Example
               </h2>
               <p className="text-xs text-slate-300 max-w-xl">
-                Example only: 5 hires at ${eorFee}/month EOR fees represent <strong className="text-white">${(eorFee * 5 * 12).toLocaleString()}/year</strong>. An illustrative software-plus-payroll scenario at ${orbitalFee + 110}/month per hire would be <strong className="text-white">${((orbitalFee + 110) * 5 * 12).toLocaleString()}/year</strong>, excluding entity setup, tax, permits, advisers and local costs. Changing payroll requires separate legal review.
+                For {exampleHeadcount} hires, the EOR fee benchmark totals <strong className="text-white">USD ${(eorFee * exampleHeadcount * 12).toLocaleString()}/year</strong>. A Schengen-country example assumes CAD ${examplePayrollProcessingMonthlyCad}/employee/month for payroll processing plus CAD ${standardMonthlyCad}/company/month for OrbitalHR Standard. Together that’s <strong className="text-white">CAD ${exampleSoftwareAndPayrollMonthlyCad.toLocaleString()}/month or CAD ${(exampleSoftwareAndPayrollMonthlyCad * 12).toLocaleString()}/year</strong>. Get a quote for the destination country. Figures exclude wages, employer contributions, entity and payroll setup, tax, permits and adviser fees. Changing payroll requires separate legal review.
               </p>
             </div>
             <div className="flex items-center gap-4 rounded-xl bg-white/10 p-4 backdrop-blur-md border border-white/15">
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">Illustrative Savings Scenario</p>
-                <p className="text-2xl font-black text-emerald-400">${kpis.totalAnnualSavings.toLocaleString()}</p>
+                <p className="text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">Illustrative savings before software</p>
+                <p className="text-2xl font-black text-emerald-400">USD ${kpis.totalAnnualSavings.toLocaleString()}</p>
               </div>
               <div className="h-8 w-px bg-white/20"></div>
               <div>
@@ -950,7 +953,7 @@ const generateAiBrief = async (employee) => {
 
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              EOR Benchmark ($/mo):
+              EOR benchmark (USD/employee/mo)
               <input
                 type="number"
                 value={eorFee}
@@ -959,11 +962,11 @@ const generateAiBrief = async (employee) => {
               />
             </label>
             <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              Orbital HR ($/mo):
+              OrbitalHR Standard (CAD/company/mo)
               <input
                 type="number"
-                value={orbitalFee}
-                onChange={(e) => setOrbitalFee(Number(e.target.value) || 0)}
+                value={standardMonthlyCad}
+                readOnly
                 className="w-16 rounded border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-900"
               />
             </label>
