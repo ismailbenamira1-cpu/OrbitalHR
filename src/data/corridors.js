@@ -17,7 +17,7 @@ export const SCHENGEN_REVIEW = {
 };
 const HOST = {
   'Schengen Area': {
-    visa: { limit: 90, conf: 'verified', short: '90 days in any rolling 180 (EES biometric tracking; ETIAS expected late 2026, confirm start date)', pathway: 'Visa-free short stay, or a national remote-work / digital nomad visa where offered', milestones: [] },
+    visa: { limit: 90, conf: 'verified', short: 'Short-stay rule: 90 days in any rolling 180 days', pathway: 'Visa-free short stay, or a national remote-work / digital nomad visa where offered', milestones: [] },
     tax: { T: null, alertT: null, conf: 'verify', peConf: 'verify', short: 'Germany, France and Spain are suggested first states to model: none is a pure 183-day test. Germany can trigger on an available dwelling or habitual abode; France on home/principal stay, principal professional activity or economic interests; Spain on 183+ days, economic interests, or family ties.', prompt: 'Ask about an available home, family location and centre of income/economic interests; model country-specific triggers rather than relying on 183 days alone.', src: 'Secondary review; statutes not directly read' },
     peBase: null, payroll: null, entity: null,
   },
