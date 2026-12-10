@@ -1009,8 +1009,8 @@ const generateAiBrief = async (employee) => {
               {internalPilot ? 'Internal pilot: enter an employee reference in the format EMP-0001. The pilot supports Canada to United Kingdom and up to five records.'
                 : pilotStatus === 'blocked' ? 'Internal pilot access is inactive. Complete legal acceptance under Billing & legal and wait for pilot approval before entering employee records.'
                 : session?.user && onboarding?.billingReady === false ? 'An active trial or subscription is required to add or edit roster records. You can still read, export or delete your records.'
-                : session?.user && !rosterReady ? 'Saved roster access requires verified commercial onboarding. Complete legal acceptance and contact OrbitalHR for DPA verification and explicit operator clearance. Do not enter real employee data yet. Free text and travel details may still identify people.'
-                : productionWorkspace && rosterReady ? 'Your company has roster clearance. Enter only the employee details authorized for your organization.'
+                : session?.user && !rosterReady ? 'Complete company setup under Billing & legal to unlock the saved roster. Use your verified work email and sign the company agreements before entering employee records.'
+                : productionWorkspace && rosterReady ? 'Enter only employee details your company is authorized to use. Give workers any required notice before adding their records.'
                 : 'Pre-launch evaluation: use fictional employee records only. Free text and travel details may still identify people. Real employee data requires explicit operational clearance.'}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-7">
