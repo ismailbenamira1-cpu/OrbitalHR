@@ -65,6 +65,18 @@ test('Mexico and Philippines do not invent residency day limits',()=>{
     assert.equal(e.taxDaysLeft,null);assert.equal(e.taxResidencyLevel,'WATCH');
   }
 });
+test('Mexico flags a confirmed continuous visitor stay above 180 without inventing an entry grant',()=>{
+  const visit=employee({hostRegion:'Mexico',daysUsed:210,mexicoContinuousVisitorStay:true});
+  const result=evaluate(visit);
+  assert.equal(result.pillars.visa.level,'CRITICAL');
+  assert.equal(result.visaDaysLeft,null);
+  assert.match(result.pillars.visa.action,/180-day ceiling/);
+  assert.equal(evaluatePillars({...visit,mexicoContinuousVisitorStay:false}).visa.level,'WATCH');
+  assert.equal(evaluatePillars({...visit,daysUsed:180}).visa.level,'WATCH');
+  assert.equal(evaluatePillars({...visit,daysUsed:181}).visa.level,'CRITICAL');
+  assert.equal(evaluatePillars({...visit,hostRegion:'Schengen Area'}).visa.level,'WATCH');
+  assert.equal(evaluatePillars({...visit,daysUsed:35,visaAuthorizedDays:30}).visa.limit,30);
+});
 test('commercial feasibility is conditional, not automatic graduation',()=>{
   const e=evaluate(employee({certificateStatus:'Issued'}));
   assert.equal(e.payrollReviewEligible,true);assert.ok(e.annualSavingsVsEor>0);

@@ -46,6 +46,7 @@ create table if not exists public.employee_rosters (
   current_setup text not null default 'Home Payroll',
   certificate_status text default 'Not filed',
   visa_authorized_days integer check (visa_authorized_days > 0),
+  mexico_continuous_visitor_stay boolean not null default false,
   visa_extension_status text not null default 'Not approved' check (visa_extension_status in ('Not approved','Pending','Approved','Denied')),
   visa_extended_days integer check (visa_extended_days > 0),
   created_at timestamptz not null default now(),

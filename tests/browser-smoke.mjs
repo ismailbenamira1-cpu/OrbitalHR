@@ -20,7 +20,16 @@ try {
   assert.doesNotMatch(await schengenEmployee.innerText(), /unknown|74\s*\/\s*90/i);
   const mexicoEmployee = page.getByRole('row').filter({hasText:'Sofia Martinez'});
   await mexicoEmployee.getByText('210 days recorded',{exact:true}).waitFor();
-  await mexicoEmployee.getByText('Edit the record to enter the stay granted at entry.',{exact:true}).waitFor();
+  const mexicoVisa = mexicoEmployee.getByRole('cell').filter({hasText:'210 days recorded'});
+  await mexicoVisa.getByText('WATCH',{exact:true}).waitFor();
+  await mexicoVisa.getByText('Check the current visit’s dates and enter the stay granted at entry.',{exact:true}).waitFor();
+  await mexicoEmployee.getByTitle('Edit').click();
+  const mexicoStay = page.getByRole('checkbox',{name:/Recorded days are from one continuous visit/});
+  assert.equal(await mexicoStay.isChecked(),false);
+  await mexicoStay.check();
+  await page.getByRole('button',{name:'Save Changes',exact:true}).click();
+  await mexicoVisa.getByText('CRITICAL',{exact:true}).waitFor();
+  await mexicoEmployee.getByText(/continuous visitor stay exceeds the 180-day ceiling/).waitFor();
   await page.getByText('Screening assumptions matrix:',{exact:false}).click();
   await page.getByRole('button',{name:'Home: Canada',exact:true}).click();
   await page.getByText('Check Schengen entry and exit dates',{exact:true}).waitFor();

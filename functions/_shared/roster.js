@@ -26,6 +26,7 @@ export async function loadOwnedRoster(request, env) {
       role:row.role_level,daysUsed:countStayDays(row.days_used,row.stay_days_as_of,today),currentSetup:row.current_setup,
       certificateStatus:row.certificate_status,
       visaAuthorizedDays:row.visa_authorized_days,
+      mexicoContinuousVisitorStay:row.mexico_continuous_visitor_stay === true,
       visaExtensionStatus:row.visa_extension_status,
       visaExtendedDays:row.visa_extended_days
     }));
