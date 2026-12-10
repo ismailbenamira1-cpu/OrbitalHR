@@ -43,7 +43,8 @@ timestamp=$(date -u +'%Y%m%dT%H%M%SZ')
 name="orbitalhr-$timestamp-${scratch##*.}.dump.gpg"
 ciphertext="$scratch/$name"
 pg_dump --dbname="$connection" --no-password --format=custom \
-  --schema=public --schema=auth --schema=storage --schema=privacy_operations --schema=company_enrollment |
+  --schema=public --schema=auth --schema=storage --schema=privacy_operations \
+  --schema=company_enrollment --schema=orbital_employee_pilot --schema=orbital_internal |
   gpg --homedir "$ORBITAL_BACKUP_GPG_HOME" --batch --no-tty --trust-model always \
     --recipient "$ORBITAL_BACKUP_RECIPIENT" --encrypt --output "$ciphertext"
 

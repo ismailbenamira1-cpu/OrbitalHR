@@ -72,12 +72,16 @@ db -d orbitalhr_restore -A -t <<'SQL'
 BEGIN READ ONLY;
 DO $check$
 BEGIN
-  IF (SELECT count(*) FROM pg_namespace WHERE nspname IN ('public','auth','storage','privacy_operations','company_enrollment')) <> 5
+  IF (SELECT count(*) FROM pg_namespace WHERE nspname IN ('public','auth','storage','privacy_operations','company_enrollment',
+       'orbital_employee_pilot','orbital_internal')) <> 7
      OR to_regclass('auth.users') IS NULL
      OR to_regclass('public.employee_rosters') IS NULL
      OR to_regclass('public.legal_acceptances') IS NULL
      OR to_regclass('public.billing_paid_invoices') IS NULL
      OR to_regclass('company_enrollment.executions') IS NULL
+     OR to_regclass('orbital_employee_pilot.pilot_approval') IS NULL
+     OR to_regclass('orbital_internal.organization_closure_requests') IS NULL
+     OR to_regprocedure('orbital_employee_pilot.pilot_status()') IS NULL
   THEN RAISE EXCEPTION 'Expected restored schema or table missing'; END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.employee_rosters'::regclass)
      OR NOT EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.employee_rosters'::regclass)
@@ -86,7 +90,7 @@ BEGIN
   THEN RAISE EXCEPTION 'Restored roster or operator protection failed'; END IF;
 END
 $check$;
-SELECT 'FIVE_BACKUP_SCHEMAS_RESTORED';
+SELECT 'SEVEN_BACKUP_SCHEMAS_RESTORED';
 SELECT 'ROSTER_AND_OPERATOR_PROTECTIONS_VERIFIED';
 SELECT 'AUTH_USER_COUNT',count(*) FROM auth.users;
 SELECT 'ROSTER_ROW_COUNT',count(*) FROM public.employee_rosters;
