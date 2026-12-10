@@ -143,3 +143,33 @@ test('staging enrollment requires both rehearsal flags and the exact staging dat
   assert.equal((await handleCompanyEnrollment(request(signed),config,blocked.fetcher)).status,503);
   assert.deepEqual(blocked.calls,[]);
 });
+
+test('production serves the registered commercial publication without a dashboard manifest',async()=>{
+  const {publishedCommercialLegal:m}=await import('../functions/_shared/published-commercial-legal.js');
+  const config={...env,COMPANY_SIGNATURE_PACKAGE_JSON:undefined,LEGAL_PUBLISHED_SNAPSHOT_JSON:undefined,
+    ASSETS:{fetch:async asset=>{
+      const path=new URL(asset.url).pathname;
+      const file=path.endsWith('.md')?path:path+'.html';
+      return new Response(await readFile(new URL('../public'+file,import.meta.url)),{
+        headers:{'Content-Type':file.endsWith('.md')?'text/markdown':'text/html'},
+      });
+    }},
+  };
+  const base=fixture();
+  function fetcher(url,options) {
+    if(url.includes('/legal_releases?'))return Response.json([{release_id:m.releaseId,
+      effective_at:'2026-12-09',terms_sha256:m.termsSha,privacy_sha256:m.privacySha}]);
+    if(url.includes('/legal_dpa_releases?'))return Response.json([{dpa_version:m.dpaVersion,
+      effective_at:'2026-12-09',document_sha256:m.dpaSha}]);
+    return base.fetcher(url,options);
+  }
+  const documents=await handleCompanyEnrollment(request({action:'documents'}),config,fetcher);
+  assert.equal(documents.status,200);
+  const data=await documents.json();
+  assert.equal(data.available,true);
+  for(const [key,value] of Object.entries(m))assert.equal(data.agreement[key],value);
+  const altered={...config,ASSETS:{fetch:asset=>asset.url.endsWith('security-schedule.md')
+    ? new Response('Changed schedule') : config.ASSETS.fetch(asset)}};
+  const denied=await handleCompanyEnrollment(request({action:'documents'}),altered,fetcher);
+  assert.equal(denied.status,503);
+});

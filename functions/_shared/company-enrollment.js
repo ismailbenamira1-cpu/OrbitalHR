@@ -1,3 +1,4 @@
+import {publishedCommercialLegal} from './published-commercial-legal.js';
 import {authenticatePreview, previewConfig} from './billing-preview.js';
 import {currentRelease, legalProductionConfig} from './legal-acceptance-handler.js';
 import {apiReply, readLimitedJson} from './security.js';
@@ -18,10 +19,12 @@ async function verifiedDocument(env, request, path, expected) {
 }
 
 async function verifiedPackage(env, request, config, fetcher) {
-  const manifest = JSON.parse(env.COMPANY_SIGNATURE_PACKAGE_JSON || 'null');
+  const legal = await currentRelease(config, env, request, fetcher);
+  const production = new URL(request.url).origin === 'https://orbitalhr.pages.dev';
+  const manifest = production && legal?.id === publishedCommercialLegal.releaseId
+    ? publishedCommercialLegal : JSON.parse(env.COMPANY_SIGNATURE_PACKAGE_JSON || 'null');
   if (!manifest || !releaseId.test(manifest.dpaVersion || '') ||
       !sha256.test(manifest.dpaSha || '') || !sha256.test(manifest.scheduleSha || '')) return null;
-  const legal = await currentRelease(config, env, request, fetcher);
   if (!legal || manifest.releaseId !== legal.id) return null;
 
   const result = await fetcher(config.url + '/rest/v1/legal_dpa_releases?select=dpa_version,document_sha256,effective_at&approved=eq.true&limit=2',
